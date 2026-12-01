@@ -61,6 +61,21 @@ function tag(x, y, text) {
   </g>`;
 }
 
+// Hats for villagers with jobs.
+const HATS = {
+  straw: `<ellipse cx="0" cy="-22.5" rx="8.5" ry="2.2" fill="#e6c26e"/><path d="M-4.5 -22.5 Q0 -29 4.5 -22.5Z" fill="#e6c26e"/><path d="M-4.4 -23.4 h8.8" stroke="#c9483b" stroke-width="1"/>`,
+  chef: `<rect x="-3.8" y="-29" width="7.6" height="6" fill="#fff"/><circle cx="-2.8" cy="-29.5" r="2.7" fill="#fff"/><circle cx="2.8" cy="-29.5" r="2.7" fill="#fff"/><circle cx="0" cy="-31.5" r="3" fill="#fff"/>`,
+};
+
+// A speech bubble that pops up every so often above someone's head.
+function bubble(x, y, text, colour, delay) {
+  const w = Math.max(13, text.length * 4.4 + 6);
+  return `<g transform="translate(${x + 5} ${y - 34})"><g class="chat" style="animation-delay:${delay}s">
+    <path d="M${f1(-w / 2)} -7 h${f1(w)} a3 3 0 0 1 3 3 v5 a3 3 0 0 1 -3 3 h${f1(-w / 2 + 2)} l-3 3.5 v-3.5 h${f1(-w / 2 + 1)} a3 3 0 0 1 -3 -3 v-5 a3 3 0 0 1 3 -3z" fill="#fffdf6" stroke="#8a6a45" stroke-width=".6"/>
+    <text x="${f1(1.5)}" y="1.8" font-size="7" font-weight="800" font-family="Nunito" text-anchor="middle" fill="${colour}">${text}</text>
+  </g></g>`;
+}
+
 // A little person. Used for villagers and for Sharek & Nicole.
 function person(x, y, o) {
   const s = o.scale || 1;
@@ -71,12 +86,14 @@ function person(x, y, o) {
   <g transform="translate(${x} ${y}) scale(${s})">
     <ellipse cx="1" cy="1" rx="6" ry="1.8" fill="#173117" opacity=".3"/>
     <g class="bob" style="animation-delay:${o.delay || 0}s">
-      <rect x="-3" y="-4" width="2.2" height="4.5" rx="1" fill="#4a3628"/>
-      <rect x=".8" y="-4" width="2.2" height="4.5" rx="1" fill="#4a3628"/>
+      <rect class="${o.walk ? "legL" : ""}" x="-3" y="-4" width="2.2" height="4.5" rx="1" fill="#4a3628"/>
+      <rect class="${o.walk ? "legR" : ""}" x=".8" y="-4" width="2.2" height="4.5" rx="1" fill="#4a3628"/>
       <path d="M-5.5 -2.5 Q-6.5 -14 0 -15 Q6.5 -14 5.5 -2.5 Z" fill="${o.top}"/>
       <path d="M1 -14.6 Q6.5 -14 5.5 -2.5 L2.5 -2.5 Z" fill="#000" opacity=".12"/>
       <circle cx="0" cy="-19" r="5.2" fill="${o.skin}"/>
       ${hair}
+      ${o.hat ? HATS[o.hat] : ""}
+      ${o.extra || ""}
       <circle cx="-1.9" cy="-18.6" r=".6" fill="#2b1d12"/>
       <circle cx="1.9" cy="-18.6" r=".6" fill="#2b1d12"/>
       <circle cx="-3" cy="-17" r="1" fill="#f19a8a" opacity=".5"/>
@@ -121,14 +138,18 @@ function skyAndSea(s) {
   out += `<g class="drift" style="animation-duration:90s">${cumulus(0, 70, .5, s.storm)}</g>`;
   if (s.storm) out += cumulus(160, 25, 1.6, true) + cumulus(380, 50, 1.3, true);
   // birds
-  if (!s.storm) out += `<g stroke="#2d3b4a" stroke-width=".9" fill="none">
-      <path d="M150 30 q3 -3 6 0 q3 -3 6 0"/><path d="M170 22 q2.5 -2.5 5 0 q2.5 -2.5 5 0"/><path d="M240 40 q2.5 -2.5 5 0 q2.5 -2.5 5 0"/></g>`;
+  if (!s.storm) {
+    const wing = (x, y, d) => `<path transform="translate(${x} ${y})" d="M0 0 q3 -3 6 0 q3 -3 6 0"><animate attributeName="d" values="M0 0 q3 -3 6 0 q3 -3 6 0;M0 0 q3 2 6 0 q3 2 6 0;M0 0 q3 -3 6 0 q3 -3 6 0" dur=".7s" begin="${d}s" repeatCount="indefinite"/></path>`;
+    out += `<g stroke="#2d3b4a" stroke-width=".9" fill="none">
+      <animateMotion path="M-40 45 Q200 15 440 35" dur="28s" repeatCount="indefinite"/>
+      ${wing(0, 0, 0)}${wing(14, -7, .2)}${wing(26, 3, .4)}</g>`;
+  }
   // distant blue mountains
   out += `<path d="M0 92 L35 66 L60 80 L95 58 L140 84 L175 70 L215 90 L215 110 L0 110Z" fill="#7d9fb5" opacity=".75"/>`;
   // the sea on the right, with a little boat
   out += `<path d="M215 84 Q300 80 400 78 V112 H215Z" fill="url(#sea)"/>
     <g stroke="#cfe5f2" stroke-width=".8" opacity=".7"><line x1="250" y1="92" x2="270" y2="92"/><line x1="330" y1="88" x2="352" y2="88"/><line x1="300" y1="100" x2="316" y2="100"/><line x1="370" y1="97" x2="390" y2="97"/></g>
-    <g transform="translate(345 94)"><path d="M-9 0 h18 l-3 4 h-12Z" fill="#7a4a2e"/><path d="M0 -1 V-14 L8 -2Z" fill="#fbf3e2"/><path d="M-1 -1 V-11 L-7 -2Z" fill="#e8d9bd"/></g>`;
+    <g transform="translate(345 94)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-15 1.2;-30 0;-15 1.2;0 0" dur="40s" repeatCount="indefinite"/><path d="M-9 0 h18 l-3 4 h-12Z" fill="#7a4a2e"/><path d="M0 -1 V-14 L8 -2Z" fill="#fbf3e2"/><path d="M-1 -1 V-11 L-7 -2Z" fill="#e8d9bd"/></g></g>`;
   return out;
 }
 
@@ -193,8 +214,17 @@ function farm(level) {
     out += `<path d="M${x} ${y} h40 l5 24 h-40Z" fill="${planted ? "#77ab4c" : "#a57d52"}" stroke="#6e5232" stroke-width=".8"/>${rows}`;
   });
   // chickens
-  out += [[22, 196], [32, 200], [44, 194]].map(([x, y]) =>
-    `<g transform="translate(${x} ${y})"><ellipse cx="0" cy="0" rx="3" ry="2.2" fill="#fbf6ea"/><circle cx="2.4" cy="-2" r="1.4" fill="#fbf6ea"/><path d="M3.8 -2 l1.4 .4 l-1.4 .4Z" fill="#e3a43c"/><circle cx="2.2" cy="-3.4" r=".6" fill="#d9483b"/></g>`).join("");
+  const chicken = (delay) => `<ellipse cx="0" cy="0" rx="3" ry="2.2" fill="#fbf6ea"/>
+      <g><animateTransform attributeName="transform" type="rotate" values="0 1 -1;0 1 -1;40 1 -1;0 1 -1" keyTimes="0;.6;.8;1" dur="1.8s" begin="${delay}s" repeatCount="indefinite"/>
+        <circle cx="2.4" cy="-2" r="1.4" fill="#fbf6ea"/><path d="M3.8 -2 l1.4 .4 l-1.4 .4Z" fill="#e3a43c"/><circle cx="2.2" cy="-3.4" r=".6" fill="#d9483b"/></g>`;
+  out += [[22, 196, 0], [44, 194, .7]].map(([x, y, d]) => `<g transform="translate(${x} ${y})">${chicken(d)}</g>`).join("");
+  out += `<g transform="translate(32 200)"><g><animateMotion path="M0 0 l12 4 l-3 6 l-12 -3z" dur="9s" repeatCount="indefinite"/>${chicken(.3)}</g></g>`;
+  // the farmer, hard at work (only when something is planted)
+  if (level >= 1) {
+    const hoe = `<g transform="translate(4 -9)"><g><animateTransform attributeName="transform" type="rotate" values="-50;15;-50" dur="1.4s" repeatCount="indefinite"/>
+      <line x1="0" y1="0" x2="10" y2="9" stroke="#6b4a30" stroke-width="1.3"/><path d="M9 8 l4.5 -1 l-1 4.5z" fill="#7d786e"/></g></g>`;
+    out += person(118, 192, { top: "#8a6a45", hair: "#3b2a1a", skin: "#d9a77f", hat: "straw", extra: hoe });
+  }
   // windmill with turning sails
   out += `<g transform="translate(152 160)">
       <ellipse cx="2" cy="0" rx="10" ry="2.5" fill="#173117" opacity=".25"/>
@@ -236,6 +266,9 @@ function market(level) {
       <path d="M-7 -25 h4.5 l-.5 7 h-4.5 Z M3 -25 h4.5 l.5 7 h-4.5 Z" fill="#fbf3e2" opacity=".9"/>
     </g>`;
   }
+  // the market seller, calling out to customers in Spanish
+  stalls += person(164, 198, { top: "#3f6fa0", hair: "#1f1a16", skin: "#c88c62", longHair: true, delay: .4 });
+  stalls += bubble(164, 198, "¡Hola!", "#c9483b", 1);
   // barrels and crates next to the stalls
   stalls += `<g transform="translate(${180 + n * 23 - 6} 192)">
       <rect x="0" y="-8" width="7" height="8" rx="1.5" fill="#8a5a36"/><line x1="0" y1="-5.5" x2="7" y2="-5.5" stroke="#4a3220" stroke-width=".6"/><line x1="0" y1="-2.5" x2="7" y2="-2.5" stroke="#4a3220" stroke-width=".6"/>
@@ -277,7 +310,9 @@ function bakery(level) {
     <rect x="-22" y="-38" width="12" height="9" rx="1.5" fill="${window}" stroke="#5e4029" stroke-width=".8"/>
     <rect x="9" y="-38" width="12" height="9" rx="1.5" fill="${window}" stroke="#5e4029" stroke-width=".8"/>
     ${awning}${bread}
-  </g>${tag(292, level >= 4 ? 128 : 150, "Bakery")}`;
+  </g>${tag(292, level >= 4 ? 128 : 150, "Bakery")}
+  ${level >= 2 ? person(294, 214, { top: "#fbf3e2", hair: "#4a2e1a", skin: "#e8b896", hat: "chef", delay: .9,
+      extra: `<ellipse cx="5.5" cy="-8" rx="4.2" ry="2.3" fill="#d8954a"/><path d="M3 -8.5 l1 -1 M5.5 -8.5 l1 -1 M8 -8.5 l1 -1" stroke="#a8682e" stroke-width=".6"/>` }) : ""}`;
 }
 
 // A cottage. health: 1 = perfect, 0 = ruined.
@@ -312,6 +347,7 @@ function cottage(x, y, health, style, flip) {
       <line x1="-18" y1="-33" x2="18" y2="-33" stroke="#000" stroke-opacity=".18" stroke-width=".7"/>
       <line x1="-14" y1="-39" x2="14" y2="-39" stroke="#000" stroke-opacity=".18" stroke-width=".7"/>
     </g>
+    ${health > 0.7 ? [0, 1.5, 3].map(d => `<circle class="smoke" style="animation-delay:${d + x / 100}s" cx="10.5" cy="-48" r="3" fill="#fff"/>`).join("") : ""}
     ${flowers}${rubble}
   </g>`;
 }
@@ -370,12 +406,23 @@ function square(s) {
 }
 
 // Villagers: one arrives with each gym visit, they leave when it's skipped.
+// Each villager gets a "role": strolling along a path, standing and chatting
+// in the square, or (once there are enough of them) kids running around.
 const SPOTS = [
   [162, 262], [240, 262], [175, 292], [228, 294], [140, 280], [262, 282],
-  [200, 316], [150, 300], [252, 304], [178, 250], [224, 250], [118, 262],
-  [282, 262], [208, 222], [300, 236], [108, 232], [100, 304], [302, 312],
-  [186, 352], [216, 372],
+  [150, 300], [252, 304], [118, 262], [282, 262], [100, 304], [302, 312],
 ];
+const WALKS = [   // from the edge of the square out to each place, and back
+  { d: "M205 252 C205 222 212 200 214 198", dur: 16 },   // to the market
+  { d: "M262 270 C290 250 310 228 318 218", dur: 18 },   // to the bakery
+  { d: "M140 268 C112 246 96 224 90 206", dur: 17 },     // to the farm
+  { d: "M132 290 C106 305 92 318 76 340", dur: 15 },     // into a cottage
+  { d: "M268 292 C294 310 310 328 328 350", dur: 19 },   // into a cottage
+  { d: "M200 318 C204 345 196 370 200 390", dur: 14 },   // down the front path
+];
+const KIDS_LOOP = "M150 282 A50 16 0 1 0 250 282 A50 16 0 1 0 150 282";
+const ROLES = ["stand", "walk", "stand", "walk", "walk", "stand", "kid", "walk", "stand", "walk", "kid", "walk"];
+const CHATTER = [["♥", "#d9483b"], ["♪", "#3f6fa0"], ["…", "#4a3220"], ["☺", "#5f8a3f"], ["!", "#d99a2b"]];
 const LOOKS = [
   { top: "#3f6fa0", hair: "#2b1d12", skin: "#f3c9a3" },
   { top: "#c9483b", hair: "#7a4a2a", skin: "#e0a77f", longHair: true },
@@ -386,12 +433,39 @@ const LOOKS = [
   { top: "#efe3c8", hair: "#8a8a8a", skin: "#e8b896" },
 ];
 function villagers(n) {
-  let out = "";
-  for (let i = 0; i < Math.min(n, SPOTS.length); i++) {
-    const [x, y] = SPOTS[i];
-    out += person(x, y, { ...LOOKS[i % LOOKS.length], scale: 1.05, delay: (i * 0.37) % 2.6 });
+  let out = "", walkNo = 0, standNo = 0, kidNo = 0;
+  for (let i = 0; i < Math.min(n, 20); i++) {
+    const look = LOOKS[i % LOOKS.length];
+    const role = ROLES[i] || "stand";
+    if (role === "walk") {
+      const w = WALKS[walkNo++];
+      // keyPoints: walk out, pause, walk back, pause
+      out += `<g><animateMotion path="${w.d}" dur="${w.dur}s" begin="${-(i * 3.7) % w.dur}s" repeatCount="indefinite"
+          keyPoints="0;1;1;0;0" keyTimes="0;.42;.5;.92;1" calcMode="linear"/>
+        ${person(0, 0, { ...look, scale: 1.05, walk: true })}</g>`;
+    } else if (role === "kid") {
+      out += `<g><animateMotion path="${KIDS_LOOP}" dur="11s" begin="${-kidNo++ * 2.2}s" repeatCount="indefinite"/>
+        ${person(0, 0, { ...look, scale: .78, walk: true })}</g>`;
+    } else {
+      const [x, y] = SPOTS[standNo];
+      out += person(x, y, { ...look, scale: 1.05, delay: (i * 0.37) % 2.6 });
+      const [icon, colour] = CHATTER[standNo % CHATTER.length];
+      out += bubble(x, y, icon, colour, standNo * 1.9);
+      standNo++;
+    }
   }
   return out;
+}
+
+// Butterflies fluttering over the flowers (not in a storm).
+function butterflies(s) {
+  if (s.storm) return "";
+  const fly = (path, colour, dur) => `<g><animateMotion path="${path}" dur="${dur}s" repeatCount="indefinite"/>
+    <g><animateTransform attributeName="transform" type="scale" values="1 1;.25 1;1 1" dur=".3s" repeatCount="indefinite"/>
+      <ellipse cx="-1.6" cy="0" rx="1.8" ry="1.3" fill="${colour}"/><ellipse cx="1.6" cy="0" rx="1.8" ry="1.3" fill="${colour}"/></g></g>`;
+  return fly("M140 330 q10 -12 22 -2 q12 10 0 18 q-14 6 -22 -16z", "#f3a1b5", 9)
+       + fly("M250 340 q-12 -10 -20 2 q-6 14 10 14 q16 -2 10 -16z", "#f0d24a", 8)
+       + fly("M40 260 q14 -10 22 4 q4 12 -12 10 q-14 -2 -10 -14z", "#b9a0e0", 10);
 }
 
 // Little extras that make it feel lived-in: flowers, fences, laundry.
@@ -411,7 +485,8 @@ function decorations() {
   // laundry line between the first cottage and the farm
   out += `<g><rect x="84" y="226" width="1.4" height="16" fill="#5e4029"/><rect x="116" y="222" width="1.4" height="16" fill="#5e4029"/>
       <path d="M85 227 Q101 232 117 223" stroke="#5e4029" stroke-width=".5" fill="none"/>
-      <rect x="90" y="228" width="5" height="7" fill="#fbf3e2"/><rect x="98" y="229" width="6" height="6" fill="#3f6fa0"/><rect x="107" y="227" width="5" height="7" fill="#c9483b"/></g>`;
+      <g><animateTransform attributeName="transform" type="rotate" values="-3 101 228;3 101 228;-3 101 228" dur="3s" repeatCount="indefinite"/>
+      <rect x="90" y="228" width="5" height="7" fill="#fbf3e2"/><rect x="98" y="229" width="6" height="6" fill="#3f6fa0"/><rect x="107" y="227" width="5" height="7" fill="#c9483b"/></g></g>`;
   return out;
 }
 
@@ -425,7 +500,9 @@ function couple() {
     <text x="181" y="431" fill="#3f6b4c">Sharek</text>
     <rect x="199" y="422" width="40" height="12" rx="6" fill="#fffaf1" opacity=".95"/>
     <text x="219" y="431" fill="#c06a4c">Nicole</text>
-  </g>`;
+  </g>
+  <g transform="translate(200 362)"><g class="chat" style="animation-delay:2s;animation-duration:7s">
+    <path d="M0 4 C-9 -3 -6 -10 0 -6 C6 -10 9 -3 0 4Z" fill="#e05a6b" stroke="#fffdf6" stroke-width="1"/></g></g>`;
 }
 
 function weather(s) {
@@ -458,6 +535,7 @@ function drawVillage(s) {
   ${decorations()}
   ${square(s)}
   ${villagers(s.villagers)}
+  ${butterflies(s)}
   ${tree(18, 300, 1.4, 7, 0)}${tree(386, 310, 1.3, 8, 1)}
   ${cottage(70, 352, h[2], 2)}
   ${cottage(333, 366, h[3], 3, true)}

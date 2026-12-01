@@ -108,7 +108,7 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 /* ---------- Little animations inside the village ---------- */
 .bob   { animation: bob 2.6s ease-in-out infinite; }
 .drift { animation: drift 60s linear infinite; }
-.smoke { animation: smoke 4s ease-out infinite; opacity: 0; }
+.smoke { animation: smoke 4s ease-out infinite; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .flicker { animation: flicker 3s ease-in-out infinite; }
 .rain  { animation: rain .6s linear infinite; }
 
@@ -122,4 +122,22 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 @media (prefers-reduced-motion: reduce) {
   .bob, .drift, .smoke, .flicker, .rain { animation: none; }
   .smoke { opacity: .4; }
+}
+
+/* ---------- Village life: walking legs and speech bubbles ---------- */
+.legL, .legR { animation: step .45s ease-in-out infinite; }
+.legR { animation-delay: -.225s; }
+@keyframes step { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+
+.chat {
+  opacity: 0; transform-box: fill-box; transform-origin: 40% 100%;
+  animation: chat 9s ease-in-out infinite;
+}
+@keyframes chat {
+  0%, 60%, 100% { opacity: 0; transform: scale(.4); }
+  65%, 88%      { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .legL, .legR { animation: none; }
+  .chat { animation: none; opacity: 0; }
 }
