@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Makes the page fit an iPhone screen properly -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Lets it run full-screen like an app when added to the Home Screen -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Our Village">
+  <meta name="theme-color" content="#fbe3bd">
+  <title>Our Village</title>
+
+  <!-- Storybook-style fonts from Google Fonts (free) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Our Village</h1>
+    <p class="week" id="week-label"></p>
+  </header>
+
+  <main>
+    <!-- The village picture gets drawn in here by village.js -->
+    <section class="scene" id="scene" aria-label="The village"></section>
+
+    <!-- One-line "village news" under the picture -->
+    <p class="news" id="news"></p>
+
+    <!-- Preview buttons: only for now, so you can see good and bad weeks -->
+    <div class="preview" role="group" aria-label="Preview the village">
+      <span>Preview:</span>
+      <button data-preview="great">A great week</button>
+      <button data-preview="mixed" class="on">A mixed week</button>
+      <button data-preview="rough">A rough week</button>
+    </div>
+
+    <!-- Scoreboard: one card each -->
+    <section class="cards" id="cards"></section>
+
+    <!-- Date night jar -->
+    <section class="jar" id="jar"></section>
+
+    <!-- Sunday check-in (we build this in step 3) -->
+    <button class="big-btn" disabled>Sunday check-in · coming in step 3</button>
+  </main>
+
+  <script src="village.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
