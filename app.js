@@ -10,7 +10,7 @@ const PREVIEWS = {
   great: {
     news: "A wonderful week! Two new villagers moved in and a festival filled the square.",
     village: { villagers: 11, farm: 5, market: 3, bakery: 4, lanterns: 7, lanternsLit: 7,
-               cottageHealth: [1, 1], festival: true, feast: true, storm: false },
+               cottageHealth: [1, 1, 1, 1], festival: true, feast: true, storm: false },
     sharek: [
       { habit: "Gym", detail: "4 / 3 sessions", status: "ok" },
       { habit: "Bed on time", detail: "5 / 5 nights", status: "ok" },
@@ -26,7 +26,7 @@ const PREVIEWS = {
   mixed: {
     news: "A lantern went dark after a late night, but the bakery smells wonderful.",
     village: { villagers: 7, farm: 3, market: 2, bakery: 2, lanterns: 5, lanternsLit: 4,
-               cottageHealth: [1, 0.45], festival: false, feast: false, storm: false },
+               cottageHealth: [1, 0.45, 1, 0.8], festival: false, feast: false, storm: false },
     sharek: [
       { habit: "Gym", detail: "3 / 3 sessions", status: "ok" },
       { habit: "Bed on time", detail: "3 / 5 nights", status: "miss" },
@@ -42,7 +42,7 @@ const PREVIEWS = {
   rough: {
     news: "A storm rolled in. Three villagers packed their bags and a cottage roof caved in.",
     village: { villagers: 3, farm: 1, market: 0, bakery: 1, lanterns: 4, lanternsLit: 1,
-               cottageHealth: [0.3, 0.2], festival: false, feast: false, storm: true },
+               cottageHealth: [0.3, 0.2, 0.55, 0.25], festival: false, feast: false, storm: true },
     sharek: [
       { habit: "Gym", detail: "1 / 3 sessions", status: "miss" },
       { habit: "Bed on time", detail: "1 / 5 nights", status: "miss" },
