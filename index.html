@@ -21,34 +21,71 @@
   <header class="top">
     <h1>Our Village</h1>
     <p class="week" id="week-label"></p>
+    <p class="me" id="me-line" hidden></p>
   </header>
 
   <main>
-    <!-- The village picture gets drawn in here by village.js -->
-    <section class="scene" id="scene" aria-label="The village"></section>
+    <!-- Screen 1: start a new village, or join one with a code -->
+    <section class="panel" id="setup" hidden>
+      <h2>Welcome!</h2>
+      <p>Our Village lives in a shared online notebook. Its key is a secret
+         village code that only the two of you know.</p>
+      <button class="big-btn" id="create-btn">Start our village</button>
+      <p class="or">or, if you've been sent a code:</p>
+      <form id="join-form" class="join">
+        <input id="join-code" placeholder="e.g. maple-otter-lantern-fig-42"
+               autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button>Join</button>
+      </form>
+      <p class="error" id="setup-error"></p>
+    </section>
 
-    <!-- One-line "village news" under the picture -->
-    <p class="news" id="news"></p>
+    <!-- Screen 2: who is using this phone? -->
+    <section class="panel" id="who" hidden>
+      <h2>Who's holding this phone?</h2>
+      <div class="who-buttons">
+        <button data-me="sharek">I'm Sharek</button>
+        <button data-me="nicole">I'm Nicole</button>
+      </div>
+    </section>
 
-    <!-- Preview buttons: only for now, so you can see good and bad weeks -->
-    <div class="preview" role="group" aria-label="Preview the village">
-      <span>Preview:</span>
-      <button data-preview="great">A great week</button>
-      <button data-preview="mixed" class="on">A mixed week</button>
-      <button data-preview="rough">A rough week</button>
+    <!-- Screen 3: the village itself -->
+    <div id="village-page" hidden>
+      <!-- The village picture gets drawn in here by village.js -->
+      <section class="scene" id="scene" aria-label="The village"></section>
+
+      <!-- One-line "village news" under the picture -->
+      <p class="news" id="news"></p>
+
+      <!-- Preview buttons: until Step 3 the scores are pretend -->
+      <div class="preview" role="group" aria-label="Preview the village">
+        <span>Preview:</span>
+        <button data-preview="great">A great week</button>
+        <button data-preview="mixed" class="on">A mixed week</button>
+        <button data-preview="rough">A rough week</button>
+      </div>
+
+      <!-- Scoreboard: one card each -->
+      <section class="cards" id="cards"></section>
+
+      <!-- Date night jar -->
+      <section class="jar" id="jar"></section>
+
+      <!-- Travel mode: pauses your habits while you're away -->
+      <section class="panel" id="travel"></section>
+
+      <!-- Who's been here lately, and the invite link -->
+      <section class="panel" id="together"></section>
+
+      <!-- Sunday check-in (we build this in step 3) -->
+      <button class="big-btn" disabled>Sunday check-in · coming in step 3</button>
+
+      <p class="sync" id="sync"></p>
     </div>
-
-    <!-- Scoreboard: one card each -->
-    <section class="cards" id="cards"></section>
-
-    <!-- Date night jar -->
-    <section class="jar" id="jar"></section>
-
-    <!-- Sunday check-in (we build this in step 3) -->
-    <button class="big-btn" disabled>Sunday check-in · coming in step 3</button>
   </main>
 
+  <script src="config.js"></script>
   <script src="village.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
