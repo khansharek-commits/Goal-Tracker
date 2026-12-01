@@ -125,8 +125,7 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
   .stage, .smoke, .flicker, .rain, .flash, .ripple, .mist, .twinkle, .chat { animation: none; }
 }
 
-/* ---------- Step 2: welcome screens, travel mode, sharing ---------- */
-.me { margin: 4px 0 0; font-size: .85rem; color: var(--ink-soft); }
+/* ---------- Step 2: panels, travel mode, cloud sync ---------- */
 .link { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
 
 .panel {
@@ -136,26 +135,17 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 .panel h2 { font-family: "Patrick Hand", cursive; font-weight: 400; font-size: 1.7rem; margin: 0 0 6px; }
 .panel p { margin: 6px 0; }
 .small, .panel small { font-size: .82rem; color: var(--ink-soft); }
-.or { text-align: center; color: var(--ink-soft); font-size: .85rem; margin-top: 18px !important; }
-.error { color: var(--berry); font-weight: 700; min-height: 1.2em; }
 
 .join { display: flex; gap: 8px; }
 .join input {
   flex: 1; min-width: 0; font: 1rem "Nunito", sans-serif; padding: 12px;
   border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink);
 }
-.join button, .soft-btn, .who-buttons button {
+.join button {
   font: 800 1rem "Nunito", sans-serif; padding: 12px 16px; border-radius: 12px;
   border: 1px solid var(--line); background: #fff; color: var(--ink);
 }
-.who-buttons { display: grid; gap: 10px; margin-top: 10px; }
-.who-buttons button { padding: 18px; font-size: 1.15rem; }
-.who-buttons button[data-me="sharek"] { border-color: var(--sharek); color: var(--sharek); }
-.who-buttons button[data-me="nicole"] { border-color: var(--nicole); color: var(--nicole); }
-.soft-btn { width: 100%; margin-top: 6px; }
 
-details { margin-top: 10px; font-size: .88rem; }
-details code { display: block; margin-top: 6px; padding: 8px 10px; background: #fff; border-radius: 8px; border: 1px dashed var(--line); word-break: break-all; }
 
 /* the travel switch */
 .switch-row { display: flex; align-items: center; gap: 12px; position: relative; cursor: pointer; }

@@ -1,25 +1,35 @@
 /*
-  db.js: the "messenger" between the app and the shared online notebook.
+  db.js: the "messenger" between the app and the shared village notebook.
 
-  The whole village is ONE document in Firebase's database, named after your
-  secret village code. Both phones listen to that document, so when one phone
-  changes it, the other sees the change straight away.
+  Just like Career Quest, the village is saved in a secret GitHub Gist
+  (a private little file in Sharek's GitHub account) called our-village.json.
+  Each phone pastes a GitHub token once, then:
+    - reads the Gist when the app opens, and every 30 seconds after that,
+    - writes to it a moment after either of you changes something.
 
-  If Firebase isn't set up yet (config.js says null), we use "practice mode":
-  the same document is kept in this phone's own storage instead.
+  Without a token the app runs in "practice mode": saved on this phone only.
 */
 
-const cfg = window.FIREBASE_CONFIG;
-export const online = !!(cfg && cfg.projectId);
+const FILE = "our-village.json";
+const API = "https://api.github.com";
+const POLL_MS = 30 * 1000;
 
-let firestore = null, fs = null;
-if (online) {
-  const SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
-  const app = await import(SDK + "firebase-app.js");
-  fs = await import(SDK + "firebase-firestore.js");
-  firestore = fs.getFirestore(app.initializeApp(cfg));
-}
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+};
 
+let token = store.get("village-token");
+let gistId = store.get("village-gist");
+let data = JSON.parse(store.get("village-data") || "{}");   // last copy we saw
+let pending = [];          // changes made on this phone, not yet sent
+let busy = null;           // the sync that's running now, if any
+let pushTimer = null;
+let onChange = () => {}, onStatus = () => {};
+
+export const isConnected = () => !!token;
+
+// ---------- Little helpers ----------
 // Turns { "travel.sharek": true } into { travel: { sharek: true } }
 function nest(changes) {
   const out = {};
@@ -31,7 +41,6 @@ function nest(changes) {
   }
   return out;
 }
-
 function deepMerge(target, extra) {
   for (const [k, v] of Object.entries(extra)) {
     if (v && typeof v === "object" && !Array.isArray(v)) target[k] = deepMerge(target[k] || {}, v);
@@ -39,43 +48,128 @@ function deepMerge(target, extra) {
   }
   return target;
 }
-
-// ---------- Practice mode helpers (this phone only) ----------
-const practiceKey = code => "practice-village-" + code;
-const practiceListeners = new Set();
-function readPractice(code) {
-  try { return JSON.parse(localStorage.getItem(practiceKey(code))); } catch { return null; }
+function keep(newData) {
+  data = newData;
+  store.set("village-data", JSON.stringify(data));
+  onChange(data);
 }
 
-/*
-  openVillage(code, onChange, onError)
-  Starts listening to the village. onChange(data) runs now and after every
-  change from either phone. data is null if no village has that code.
-*/
-export function openVillage(code, onChange, onError) {
-  if (online) {
-    return fs.onSnapshot(fs.doc(firestore, "villages", code),
-      snap => onChange(snap.exists() ? snap.data() : null),
-      err => onError(err));
+// ---------- Talking to GitHub ----------
+async function gh(path, opts = {}) {
+  const res = await fetch(API + path, {
+    ...opts,
+    cache: "no-store",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      ...(opts.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  if (res.status === 401 || res.status === 403) throw new Error("token");
+  if (!res.ok) throw new Error("http " + res.status);
+  return res.json();
+}
+
+// Find the village Gist, or make it the very first time.
+async function findOrMakeGist() {
+  if (gistId) return;
+  for (let page = 1; page <= 10; page++) {
+    const list = await gh(`/gists?per_page=100&page=${page}`);
+    const hit = list.find(g => g.files && g.files[FILE]);
+    if (hit) { gistId = hit.id; store.set("village-gist", gistId); return; }
+    if (list.length < 100) break;
   }
-  const listener = () => onChange(readPractice(code));
-  const storageListener = e => { if (e.key === practiceKey(code)) listener(); };
-  practiceListeners.add(listener);
-  window.addEventListener("storage", storageListener);
-  setTimeout(listener);
-  return () => { practiceListeners.delete(listener); window.removeEventListener("storage", storageListener); };
+  const made = await gh("/gists", {
+    method: "POST",
+    body: JSON.stringify({
+      description: "Our Village (shared by the app, please don't edit)",
+      public: false,
+      files: { [FILE]: { content: JSON.stringify(data) } },
+    }),
+  });
+  gistId = made.id;
+  store.set("village-gist", gistId);
 }
 
-/*
-  saveVillage(code, changes)
-  Saves only the bits that changed, e.g. { "travel.sharek": true }.
-  Creates the village if it doesn't exist yet.
-*/
-export async function saveVillage(code, changes) {
-  if (online) {
-    return fs.setDoc(fs.doc(firestore, "villages", code), nest(changes), { merge: true });
-  }
-  const data = deepMerge(readPractice(code) || {}, nest(changes));
-  try { localStorage.setItem(practiceKey(code), JSON.stringify(data)); } catch { /* storage blocked */ }
-  practiceListeners.forEach(fn => fn());
+async function readGist() {
+  const g = await gh(`/gists/${gistId}`);
+  const f = g.files && g.files[FILE];
+  if (!f) return {};
+  let text = f.content;
+  if (f.truncated) text = await (await fetch(f.raw_url, { cache: "no-store" })).text();
+  try { return JSON.parse(text) || {}; } catch { return {}; }
 }
+
+// One sync: fetch the latest, add our own changes on top, send it back.
+function sync() {
+  if (!token) return Promise.resolve();
+  if (busy) return busy;
+  clearTimeout(pushTimer);
+  busy = (async () => {
+    onStatus("☁ Syncing…");
+    try {
+      await findOrMakeGist();
+      let latest = await readGist();
+      if (pending.length) {
+        const mine = pending; pending = [];
+        mine.forEach(c => deepMerge(latest, nest(c)));
+        await gh(`/gists/${gistId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ files: { [FILE]: { content: JSON.stringify(latest) } } }),
+        });
+      }
+      keep(latest);
+      onStatus("☁ Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    } catch (e) {
+      if (e.message === "token") {   // forget a bad token so the paste box comes back
+        token = null; gistId = null;
+        store.set("village-token", null); store.set("village-gist", null);
+        onChange(data);
+      }
+      onStatus(e.message === "token"
+        ? "⚠ GitHub didn't accept the token. Paste a new one below."
+        : navigator.onLine === false ? "⚠ Offline. Will sync when you're back online." : "⚠ Sync failed. Will try again.");
+    } finally {
+      busy = null;
+      if (pending.length) pushTimer = setTimeout(sync, 800);   // changes made while we were busy
+    }
+  })();
+  return busy;
+}
+
+// ---------- What app.js uses ----------
+
+// Start: show the last saved copy straight away, then keep it fresh.
+export function openVillage(changeFn, statusFn) {
+  onChange = changeFn; onStatus = statusFn;
+  onChange(data);
+  // check for the other phone's changes every 30 seconds, and whenever the app is reopened
+  setInterval(() => { if (document.visibilityState === "visible") sync(); }, POLL_MS);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
+  if (!token) { onStatus("Practice mode · saved on this phone only"); return; }
+  sync();
+}
+
+// Save a change, e.g. { "travel.sharek": true }.
+export function saveVillage(changes) {
+  keep(deepMerge(data, nest(changes)));      // show it on this phone instantly
+  if (!token) return;
+  pending.push(changes);
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(sync, 800);         // send it a moment later
+}
+
+// Paste-a-token-once: turns cloud sync on for this phone.
+export async function connect(newToken) {
+  token = newToken.trim(); gistId = null;
+  store.set("village-token", token); store.set("village-gist", null);
+  await sync();
+}
+
+export function disconnect() {
+  token = null; gistId = null;
+  store.set("village-token", null); store.set("village-gist", null);
+  onStatus("Practice mode · saved on this phone only");
+}
+
+export const syncNow = sync;

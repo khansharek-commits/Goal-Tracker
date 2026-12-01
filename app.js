@@ -1,13 +1,13 @@
 /*
   app.js: the "brain".
 
-  It decides which screen to show (welcome, who-are-you, or the village),
-  listens to the shared village notebook, and draws everything.
+  One page for both of you: it listens to the shared village notebook
+  (a secret GitHub Gist, see db.js) and draws everything.
 
   The scores and village picture are still PRETEND (the preview buttons)
   until we build the Sunday check-in in Step 3 and scoring in Step 4.
 */
-import { online, openVillage, saveVillage } from "./db.js";
+import { openVillage, saveVillage, connect, disconnect, isConnected, syncNow } from "./db.js";
 
 const PEOPLE = { sharek: "Sharek", nicole: "Nicole" };
 
@@ -95,19 +95,6 @@ const store = {   // this phone's own memory (wrapped in try in case it's blocke
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
 
-// ---------- The secret key ----------
-// The village's private link ends in #key=something-secret. The key is never
-// stored in the code on GitHub: it lives only in your link and on your phones.
-let key = location.hash.startsWith("#key=")
-  ? decodeURIComponent(location.hash.slice(5)).trim()
-  : store.get("village-key");
-if (!key && !online) key = "practice";   // practice mode: just try it out
-if (key) {
-  store.set("village-key", key);
-  // keep the key in the address bar, so "Add to Home Screen" remembers it
-  history.replaceState(null, "", location.pathname + "#key=" + encodeURIComponent(key));
-}
-
 let data = {};            // the shared village notebook
 let preview = "mixed";    // which pretend week to show (until Step 3)
 
@@ -141,11 +128,31 @@ function render() {
         <span class="switch ${who}" aria-hidden="true"></span>
       </label>`).join("");
   document.querySelectorAll("[data-travel]").forEach(box =>
-    box.onchange = () => saveVillage(key, { [`travel.${box.dataset.travel}`]: box.checked }));
+    box.onchange = () => saveVillage({ [`travel.${box.dataset.travel}`]: box.checked }));
 
-  $("sync").textContent = online
-    ? "● Live · changes show on both phones"
-    : "Practice mode · saved on this phone only, until Firebase is set up";
+  // Cloud sync: paste the GitHub token once per phone
+  $("cloud").innerHTML = isConnected()
+    ? `<p class="small">Synced with GitHub, so you both see the same village.
+         <button class="link" id="sync-now">Sync now</button> ·
+         <button class="link" id="disconnect">Turn off on this phone</button></p>`
+    : `<h3>☁ Cloud sync</h3>
+       <p class="small">Paste your GitHub token once on each phone so you both share one village.</p>
+       <form class="join" id="token-form">
+         <input id="token-input" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+         <button>Connect</button>
+       </form>`;
+  if (isConnected()) {
+    $("sync-now").onclick = () => syncNow();
+    $("disconnect").onclick = () => { if (confirm("Turn off cloud sync on this phone?")) { disconnect(); render(); } };
+  } else {
+    $("token-form").onsubmit = async e => {
+      e.preventDefault();
+      const t = $("token-input").value.trim();
+      if (t.length < 20) { $("sync").textContent = "⚠ That doesn't look like a whole token."; return; }
+      await connect(t);
+      render();
+    };
+  }
 }
 
 // ---------- Start up ----------
@@ -159,13 +166,8 @@ sunday.setDate(today.getDate() - today.getDay());
 $("week-label").textContent =
   "Week of Sunday " + sunday.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
-if (!key) {
-  // opened without the private link
-  $("private").hidden = false;
-} else {
-  $("village-page").hidden = false;
-  render();
-  // listen to the shared notebook: runs now and whenever either phone changes it
-  openVillage(key, incoming => { data = incoming || {}; render(); },
-    err => { $("sync").textContent = "⚠ Can't reach the village right now (" + (err.code || err.message) + ")"; });
-}
+$("village-page").hidden = false;
+render();
+// listen to the shared notebook: shows our last copy now, then keeps it fresh
+openVillage(incoming => { data = incoming || {}; render(); },
+            status => { $("sync").textContent = status; });

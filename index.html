@@ -24,12 +24,6 @@
   </header>
 
   <main>
-    <!-- Shown only if someone opens the page without the private link -->
-    <section class="panel" id="private" hidden>
-      <h2>This village is private 🏡</h2>
-      <p>Open it with your private village link.</p>
-    </section>
-
     <!-- The village -->
     <div id="village-page" hidden>
       <!-- The village picture gets drawn in here by village.js -->
@@ -58,11 +52,12 @@
       <!-- Sunday check-in (we build this in step 3) -->
       <button class="big-btn" disabled>Sunday check-in · coming in step 3</button>
 
+      <!-- Cloud sync: connects this phone to the shared village -->
+      <section class="panel" id="cloud"></section>
       <p class="sync" id="sync"></p>
     </div>
   </main>
 
-  <script src="config.js"></script>
   <script src="village.js"></script>
   <script type="module" src="app.js"></script>
 </body>
