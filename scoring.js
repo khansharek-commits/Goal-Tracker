@@ -20,25 +20,25 @@ export const JAR_PER_MISS = 5;   // dollars per missed goal
 export const HABITS = {
   sharek: [
     { id: "gym", icon: "🏋️", short: "Gym", per: "week", target: 3, unit: "sessions",
-      today: "Went to the gym", past: "Went to the gym",
+      today: "Went to the gym",
       cheer: "🏋️ A new villager has moved in!" },
     { id: "bed", icon: "🌙", short: "Bed on time", per: "week", target: 4, unit: "nights",
       days: [0, 1, 2, 3, 4],   // Sunday to Thursday nights only
-      today: "Going to bed on time tonight", past: "Went to bed on time that night",
+      today: "Going to bed on time tonight",
       cheer: "🌙 The lanterns will stay lit tonight. Sleep well!" },
     { id: "spanish", icon: "🇪🇸", short: "Spanish", per: "week", target: 6, unit: "days",
-      today: "Did my 5 minutes of Spanish", past: "Did my 5 minutes of Spanish",
+      today: "Did my 5 minutes of Spanish",
       cheer: "🇪🇸 ¡Muy bien! The market is bustling." },
   ],
   nicole: [
     { id: "honest", icon: "💬", short: "Honest chat", per: "week", target: 1, unit: "chat",
-      today: "We had an honest conversation", past: "We had an honest conversation",
+      today: "We had an honest conversation",
       cheer: "💬 A new lantern glows in the village square." },
     { id: "cook", icon: "🍳", short: "Cooking", per: "week", target: 3, unit: "nights",
-      today: "Cooked at home tonight", past: "Cooked at home that night",
+      today: "Cooked at home tonight",
       cheer: "🍳 Fresh bread in the bakery window!" },
     { id: "host", icon: "🎉", short: "Hosting", per: "month", target: 1, unit: "event",
-      today: "Hosted an event today", past: "Hosted an event that day",
+      today: "Hosted an event today",
       cheer: "🎉 Festival time! A visitor has decided to stay." },
   ],
 };

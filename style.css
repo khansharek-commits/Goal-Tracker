@@ -169,12 +169,6 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 
 .today { margin: 14px 0; }
 .today-head h2 { margin-bottom: 8px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.chip {
-  font: 700 .85rem "Nunito", sans-serif; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid var(--line); background: #fff; color: var(--ink);
-}
-.chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 .tick-row {
   display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;

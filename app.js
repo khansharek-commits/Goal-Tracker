@@ -20,7 +20,6 @@ const today = () => ymd(new Date());
 
 let data = {};                         // the shared village notebook
 let me = store.get("village-me");      // whose phone is this? "sharek" or "nicole"
-let dayOffset = 0;                     // 0 = today, 1 = yesterday, 2 = the day before
 
 function toast(text) {
   const t = $("toast");
@@ -43,14 +42,13 @@ function renderToday() {
   const box = $("today");
   box.hidden = !me;
   if (!me) return;
-  const day = addDays(today(), -dayOffset);
-  const chip = (n, label) => `<button class="chip ${dayOffset === n ? "on" : ""}" data-day="${n}">${label}</button>`;
+  const day = today();
   const cards = scorecard(data, me, today());
 
   box.innerHTML = `
     <div class="today-head">
-      <h2>${dayOffset === 0 ? "Your day" : niceDay(day).split(" ")[0]}, ${PEOPLE[me]}</h2>
-      <div class="chips">${chip(0, "Today")}${chip(1, "Yesterday")}${chip(2, niceDay(addDays(today(), -2)).split(" ")[0])}</div>
+      <h2>Your day, ${PEOPLE[me]}</h2>
+      <p class="small">${niceDay(day)}</p>
     </div>
     ${HABITS[me].map(h => {
       const c = cards.find(x => x.id === h.id);
@@ -62,14 +60,13 @@ function renderToday() {
       return `
         <button class="tick-row ${done ? "done" : ""}" data-habit="${h.id}" aria-pressed="${done}">
           <span class="icon">${h.icon}</span>
-          <span><strong>${dayOffset === 0 ? h.today : h.past}</strong>
+          <span><strong>${h.today}</strong>
             <small>${c.detail}${h.per === "week" ? " this week" : ""}</small></span>
           <span class="check" aria-hidden="true">${done ? "✓" : ""}</span>
         </button>`;
     }).join("")}
     <p class="small switch-person">Not ${PEOPLE[me]}? <button class="link" id="switch-person">Switch person</button></p>`;
 
-  box.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { dayOffset = +b.dataset.day; renderToday(); });
   box.querySelectorAll("[data-habit]").forEach(b => b.onclick = () => {
     const h = HABITS[me].find(x => x.id === b.dataset.habit);
     const nowDone = !isDone(data, day, me, h.id);
