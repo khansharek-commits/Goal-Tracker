@@ -65,8 +65,14 @@ async function gh(path, opts = {}) {
       ...(opts.body ? { "Content-Type": "application/json" } : {}),
     },
   });
-  if (res.status === 401 || res.status === 403) throw new Error("token");
-  if (!res.ok) throw new Error("http " + res.status);
+  if (!res.ok) {
+    // keep GitHub's own explanation, so the app can show exactly what went wrong
+    let why = ""; try { why = (await res.json()).message || ""; } catch {}
+    const err = new Error(why || "HTTP " + res.status);
+    err.status = res.status;
+    err.bad = res.status === 401 || res.status === 403 || res.status === 404;
+    throw err;
+  }
   return res.json();
 }
 
@@ -121,14 +127,16 @@ function sync() {
       keep(latest);
       onStatus("☁ Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
     } catch (e) {
-      if (e.message === "token") {   // forget a bad token so the paste box comes back
-        token = null; gistId = null;
+      if (e.bad && !gistId) {   // the token can't reach Gists: forget it so the paste box comes back
+        token = null;
         store.set("village-token", null); store.set("village-gist", null);
         onChange(data);
       }
-      onStatus(e.message === "token"
-        ? "⚠ GitHub didn't accept the token. Paste a new one below."
-        : navigator.onLine === false ? "⚠ Offline. Will sync when you're back online." : "⚠ Sync failed. Will try again.");
+      onStatus(e.status === 401 ? `⚠ GitHub says the token is wrong or expired (401: ${e.message}).`
+        : e.bad ? `⚠ GitHub refused (${e.status}: ${e.message}). The token probably can't use Gists.`
+        : e.status ? `⚠ Sync failed (${e.status}: ${e.message}). Will try again.`
+        : navigator.onLine === false ? "⚠ Offline. Will sync when you're back online."
+        : `⚠ Couldn't reach GitHub (${e.message}). Will try again.`);
     } finally {
       busy = null;
       if (pending.length) pushTimer = setTimeout(sync, 800);   // changes made while we were busy
