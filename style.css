@@ -52,17 +52,6 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
   margin: 12px 8px 4px; min-height: 1.4em;
 }
 
-/* ---------- Preview buttons ---------- */
-.preview {
-  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
-  align-items: center; font-size: .8rem; color: var(--ink-soft); margin: 8px 0 18px;
-}
-.preview button {
-  font: inherit; border: 1px solid var(--line); background: var(--card);
-  color: var(--ink); border-radius: 999px; padding: 6px 11px;
-}
-.preview button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-
 /* ---------- Scoreboard cards ---------- */
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 360px) { .cards { grid-template-columns: 1fr; } }
@@ -168,3 +157,53 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 }
 
 .sync { text-align: center; font-size: .8rem; color: var(--ink-soft); margin-top: 14px; }
+
+/* ---------- Daily ticks ---------- */
+.who-buttons { display: grid; gap: 10px; margin-top: 10px; }
+.who-buttons button {
+  font: 800 1.15rem "Nunito", sans-serif; padding: 18px; border-radius: 14px;
+  background: #fff; border: 2px solid var(--line); color: var(--ink);
+}
+.who-buttons button[data-me="sharek"] { border-color: var(--sharek); color: var(--sharek); }
+.who-buttons button[data-me="nicole"] { border-color: var(--nicole); color: var(--nicole); }
+
+.today { margin: 14px 0; }
+.today-head h2 { margin-bottom: 8px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip {
+  font: 700 .85rem "Nunito", sans-serif; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink);
+}
+.chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+.tick-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  font: inherit; color: inherit; background: #fff; border: 2px solid var(--line);
+  border-radius: 16px; padding: 14px 12px; margin-top: 8px; cursor: pointer;
+  transition: background .2s, border-color .2s, transform .1s;
+}
+.tick-row:active { transform: scale(.98); }
+.tick-row .icon { font-size: 1.6rem; width: 2rem; text-align: center; flex: none; }
+.tick-row > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.tick-row small { color: var(--ink-soft); }
+.tick-row .check {
+  width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  border: 2px solid var(--line); font-weight: 800; color: #fff; font-size: 1.1rem;
+}
+.tick-row.done { background: #f1f7ea; border-color: var(--leaf); }
+.tick-row.done .check { background: var(--leaf); border-color: var(--leaf); animation: pop .35s ease-out; }
+.tick-row.free { cursor: default; opacity: .75; }
+@keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.switch-person { margin-top: 12px !important; text-align: right; }
+
+.card .away { color: var(--ink-soft); font-weight: 800; }
+
+/* little message that pops up after a tick */
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 30px); opacity: 0; pointer-events: none;
+  background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: 999px;
+  font-weight: 700; max-width: calc(100% - 32px); text-align: center;
+  transition: opacity .25s, transform .25s; z-index: 10;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

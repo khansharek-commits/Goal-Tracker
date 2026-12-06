@@ -32,13 +32,18 @@
       <!-- One-line "village news" under the picture -->
       <p class="news" id="news"></p>
 
-      <!-- Preview buttons: until Step 3 the scores are pretend -->
-      <div class="preview" role="group" aria-label="Preview the village">
-        <span>Preview:</span>
-        <button data-preview="great">A great week</button>
-        <button data-preview="mixed" class="on">A mixed week</button>
-        <button data-preview="rough">A rough week</button>
-      </div>
+      <!-- Asked once: whose phone is this? -->
+      <section class="panel" id="who" hidden>
+        <h2>Whose phone is this?</h2>
+        <p class="small">So the app can show you your own habits to tick each day.</p>
+        <div class="who-buttons">
+          <button data-me="sharek">I'm Sharek</button>
+          <button data-me="nicole">I'm Nicole</button>
+        </div>
+      </section>
+
+      <!-- Today's habits to tick, for whoever's phone this is -->
+      <section class="panel today" id="today" hidden></section>
 
       <!-- Scoreboard: one card each -->
       <section class="cards" id="cards"></section>
@@ -49,14 +54,13 @@
       <!-- Travel mode: pauses your habits while you're away -->
       <section class="panel" id="travel"></section>
 
-      <!-- Sunday check-in (we build this in step 3) -->
-      <button class="big-btn" disabled>Sunday check-in · coming in step 3</button>
-
       <!-- Cloud sync: connects this phone to the shared village -->
       <section class="panel" id="cloud"></section>
       <p class="sync" id="sync"></p>
     </div>
   </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="village.js"></script>
   <script type="module" src="app.js"></script>

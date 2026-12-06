@@ -1,92 +1,14 @@
 /*
-  app.js: the "brain".
+  app.js: the "brain" of the page.
 
-  One page for both of you: it listens to the shared village notebook
-  (a secret GitHub Gist, see db.js) and draws everything.
-
-  The scores and village picture are still PRETEND (the preview buttons)
-  until we build the Sunday check-in in Step 3 and scoring in Step 4.
+  One shared page for both of you. The first time, it asks whose phone this
+  is; after that the "Today" card shows that person's habits to tick.
+  Every tick is saved to the shared village (a secret GitHub Gist, see db.js)
+  and the village, scorecards and jar are worked out by scoring.js.
 */
 import { openVillage, saveVillage, connect, disconnect, isConnected, syncNow } from "./db.js";
-
-const PEOPLE = { sharek: "Sharek", nicole: "Nicole" };
-
-// The rules we've agreed on (used for scoring in Step 4).
-const RULES = {
-  gymTarget: 3,        // gym sessions a week
-  bedTarget: 4,        // on-time nights out of 5 (Sunday to Thursday)
-  cookTarget: 3,       // home-cooked nights a week
-  hostPerMonth: 1,     // events hosted a month
-  jarPerMiss: 5,       // dollars into the date night jar per missed goal
-};
-
-const PREVIEWS = {
-  great: {
-    news: "A wonderful week! Two new villagers moved in and a festival filled the square.",
-    village: { villagers: 11, farm: 5, market: 3, bakery: 4, lanterns: 7, lanternsLit: 7,
-               cottageHealth: [1, 1, 1, 1], festival: true, feast: true, storm: false },
-    sharek: [
-      { habit: "Gym", detail: "4 / 3 sessions", status: "ok" },
-      { habit: "Bed on time", detail: "5 / 5 nights", status: "ok" },
-      { habit: "Spanish", detail: "Yes", status: "ok" },
-    ],
-    nicole: [
-      { habit: "Honest chat", detail: "Yes", status: "ok" },
-      { habit: "Cooking", detail: "4 / 3 nights", status: "ok" },
-      { habit: "Hosting", detail: "1 / 1 this month", status: "ok" },
-    ],
-    jar: 20,
-  },
-  mixed: {
-    news: "A lantern went dark after a late night, but the bakery smells wonderful.",
-    village: { villagers: 7, farm: 3, market: 2, bakery: 2, lanterns: 5, lanternsLit: 4,
-               cottageHealth: [1, 0.45, 1, 0.8], festival: false, feast: false, storm: false },
-    sharek: [
-      { habit: "Gym", detail: "3 / 3 sessions", status: "ok" },
-      { habit: "Bed on time", detail: "3 / 5 nights", status: "miss" },
-      { habit: "Spanish", detail: "Yes", status: "ok" },
-    ],
-    nicole: [
-      { habit: "Honest chat", detail: "Yes", status: "ok" },
-      { habit: "Cooking", detail: "2 / 3 nights", status: "miss" },
-      { habit: "Hosting", detail: "0 / 1 this month", status: "wait" },
-    ],
-    jar: 30,
-  },
-  rough: {
-    news: "A storm rolled in. Three villagers packed their bags and a cottage roof caved in.",
-    village: { villagers: 3, farm: 1, market: 0, bakery: 1, lanterns: 4, lanternsLit: 1,
-               cottageHealth: [0.3, 0.2, 0.55, 0.25], festival: false, feast: false, storm: true },
-    sharek: [
-      { habit: "Gym", detail: "1 / 3 sessions", status: "miss" },
-      { habit: "Bed on time", detail: "1 / 5 nights", status: "miss" },
-      { habit: "Spanish", detail: "No", status: "miss" },
-    ],
-    nicole: [
-      { habit: "Honest chat", detail: "No", status: "miss" },
-      { habit: "Cooking", detail: "1 / 3 nights", status: "miss" },
-      { habit: "Hosting", detail: "0 / 1 this month", status: "wait" },
-    ],
-    jar: 55,
-  },
-};
-
-// Builds one person's scorecard.
-function cardHTML(name, colour, habits) {
-  const done = habits.filter(h => h.status === "ok").length;
-  const counted = habits.filter(h => h.status !== "wait").length;
-  const symbol = { ok: "✓", miss: "✗", wait: "…" };
-  return `
-    <article class="card">
-      <h2><span class="dot" style="background:${colour}"></span>${name}</h2>
-      <ul>
-        ${habits.map(h => `
-          <li><span>${h.habit}<br><small>${h.detail}</small></span>
-              <span class="${h.status}">${symbol[h.status]}</span></li>`).join("")}
-      </ul>
-      <div class="score">${done} of ${counted} goals this week</div>
-    </article>`;
-}
+import { PEOPLE, HABITS, JAR_PER_MISS, ymd, addDays, dow, weekStart, niceDay,
+         isDone, countsOn, scorecard, jar, village, news } from "./scoring.js";
 
 // ---------- Small helpers ----------
 const $ = id => document.getElementById(id);
@@ -94,29 +16,120 @@ const store = {   // this phone's own memory (wrapped in try in case it's blocke
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
+const today = () => ymd(new Date());
 
-let data = {};            // the shared village notebook
-let preview = "mixed";    // which pretend week to show (until Step 3)
+let data = {};                         // the shared village notebook
+let me = store.get("village-me");      // whose phone is this? "sharek" or "nicole"
+let dayOffset = 0;                     // 0 = today, 1 = yesterday, 2 = the day before
 
-// ---------- Drawing the page ----------
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+// ---------- Whose phone? (asked once) ----------
+function renderWho() {
+  $("who").hidden = !!me;
+  document.querySelectorAll("[data-me]").forEach(b => b.onclick = () => {
+    me = b.dataset.me; store.set("village-me", me);
+    if (!data.startedAt) saveVillage({ startedAt: today() });
+    render();
+  });
+}
+
+// ---------- The "Today" card ----------
+function renderToday() {
+  const box = $("today");
+  box.hidden = !me;
+  if (!me) return;
+  const day = addDays(today(), -dayOffset);
+  const chip = (n, label) => `<button class="chip ${dayOffset === n ? "on" : ""}" data-day="${n}">${label}</button>`;
+  const cards = scorecard(data, me, today());
+
+  box.innerHTML = `
+    <div class="today-head">
+      <h2>${dayOffset === 0 ? "Your day" : niceDay(day).split(" ")[0]}, ${PEOPLE[me]}</h2>
+      <div class="chips">${chip(0, "Today")}${chip(1, "Yesterday")}${chip(2, niceDay(addDays(today(), -2)).split(" ")[0])}</div>
+    </div>
+    ${HABITS[me].map(h => {
+      const c = cards.find(x => x.id === h.id);
+      if (!countsOn(h, day)) return `
+        <div class="tick-row free"><span class="icon">${h.icon}</span>
+          <span><strong>${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dow(day)]}: free night 🎉</strong>
+          <small>Bedtime only counts Sunday to Thursday</small></span></div>`;
+      const done = isDone(data, day, me, h.id);
+      return `
+        <button class="tick-row ${done ? "done" : ""}" data-habit="${h.id}" aria-pressed="${done}">
+          <span class="icon">${h.icon}</span>
+          <span><strong>${dayOffset === 0 ? h.today : h.past}</strong>
+            <small>${c.detail}${h.per === "week" ? " this week" : ""}</small></span>
+          <span class="check" aria-hidden="true">${done ? "✓" : ""}</span>
+        </button>`;
+    }).join("")}
+    <p class="small switch-person">Not ${PEOPLE[me]}? <button class="link" id="switch-person">Switch person</button></p>`;
+
+  box.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { dayOffset = +b.dataset.day; renderToday(); });
+  box.querySelectorAll("[data-habit]").forEach(b => b.onclick = () => {
+    const h = HABITS[me].find(x => x.id === b.dataset.habit);
+    const nowDone = !isDone(data, day, me, h.id);
+    const changes = { [`log.${day}.${me}.${h.id}`]: nowDone };
+    if (!data.startedAt) changes.startedAt = day;
+    saveVillage(changes);
+    if (nowDone) {
+      const feast = me === "nicole" && ((h.id === "host" && isDone(data, day, "nicole", "cook")) ||
+                                        (h.id === "cook" && isDone(data, day, "nicole", "host")));
+      toast(feast ? "🍽 It's a village feast!" : h.cheer);
+    }
+  });
+  $("switch-person").onclick = () => { me = null; store.set("village-me", ""); render(); };
+}
+
+// ---------- Scorecards ----------
+function cardHTML(who) {
+  const rows = scorecard(data, who, today());
+  const symbol = { ok: "✓", miss: "✗", wait: "…", away: "✈" };
+  const met = rows.filter(r => r.status === "ok").length;
+  return `
+    <article class="card">
+      <h2><span class="dot" style="background:var(--${who})"></span>${PEOPLE[who]}</h2>
+      <ul>
+        ${rows.map(r => `
+          <li><span>${r.short}<br><small>${r.detail}</small></span>
+              <span class="${r.status}">${symbol[r.status]}</span></li>`).join("")}
+      </ul>
+      <div class="score">${met} of ${rows.length} goals met so far</div>
+    </article>`;
+}
+
+// ---------- Draw the whole page ----------
 function render() {
-  const p = PREVIEWS[preview];
+  const now = today();
+  const v = village(data, now);
   const travelling = Object.keys(PEOPLE).filter(k => data.travel?.[k]);
 
-  $("scene").innerHTML = drawVillage(p.village) + (travelling.length
+  // Travel days are written into the log, so they don't count against you later
+  for (const who of travelling) {
+    if (!data.log?.[now]?.[who]?.away) saveVillage({ [`log.${now}.${who}.away`]: true });
+  }
+
+  $("scene").innerHTML = drawVillage(v) + (travelling.length
     ? `<div class="banner">✈ ${travelling.map(k => PEOPLE[k]).join(" & ")} ${travelling.length > 1 ? "are" : "is"} travelling · village paused</div>` : "");
-  $("news").textContent = p.news;
-  $("cards").innerHTML =
-    cardHTML("Sharek", "var(--sharek)", p.sharek) +
-    cardHTML("Nicole", "var(--nicole)", p.nicole);
+  $("news").textContent = news(data, now, v);
+
+  renderWho();
+  renderToday();
+
+  $("cards").innerHTML = cardHTML("sharek") + cardHTML("nicole");
+
+  const j = jar(data, now);
   $("jar").innerHTML = `
     <div style="font-size:2.2rem" aria-hidden="true">🫙</div>
     <div>
-      <div class="amount">$${p.jar}</div>
-      <p>Date night fund · $${RULES.jarPerMiss} for each missed goal</p>
+      <div class="amount">$${j.total}</div>
+      <p>Date night fund · $${JAR_PER_MISS} for each missed goal, added when each week ends
+         (hosting: when each month ends)</p>
     </div>`;
-  document.querySelectorAll("[data-preview]").forEach(b =>
-    b.classList.toggle("on", b.dataset.preview === preview));
 
   // Travel mode: one switch each
   $("travel").innerHTML = `<h3>✈ Travel mode</h3>
@@ -127,8 +140,10 @@ function render() {
         <input type="checkbox" data-travel="${who}" ${data.travel?.[who] ? "checked" : ""}>
         <span class="switch ${who}" aria-hidden="true"></span>
       </label>`).join("");
-  document.querySelectorAll("[data-travel]").forEach(box =>
-    box.onchange = () => saveVillage({ [`travel.${box.dataset.travel}`]: box.checked }));
+  document.querySelectorAll("[data-travel]").forEach(box => box.onchange = () => {
+    const who = box.dataset.travel;
+    saveVillage({ [`travel.${who}`]: box.checked, [`log.${now}.${who}.away`]: box.checked });
+  });
 
   // Cloud sync: paste the GitHub token once per phone
   $("cloud").innerHTML = isConnected()
@@ -138,7 +153,7 @@ function render() {
     : `<h3>☁ Cloud sync</h3>
        <p class="small">Paste your GitHub token once on each phone so you both share one village.</p>
        <form class="join" id="token-form">
-         <input id="token-input" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+         <input id="token-input" type="password" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false">
          <button>Connect</button>
        </form>`;
   if (isConnected()) {
@@ -156,18 +171,13 @@ function render() {
 }
 
 // ---------- Start up ----------
-document.querySelectorAll("[data-preview]").forEach(b =>
-  b.addEventListener("click", () => { preview = b.dataset.preview; render(); }));
-
-// Week label, e.g. "Week of Sunday 29 November"
-const today = new Date();
-const sunday = new Date(today);
-sunday.setDate(today.getDate() - today.getDay());
-$("week-label").textContent =
-  "Week of Sunday " + sunday.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+const ws = weekStart(today());
+$("week-label").textContent = "Week of " + niceDay(ws).replace(",", "").split(" ").slice(0, 3).join(" ");
 
 $("village-page").hidden = false;
-render();
 // listen to the shared notebook: shows our last copy now, then keeps it fresh
 openVillage(incoming => { data = incoming || {}; render(); },
             status => { $("sync").textContent = status; });
+// if the app stays open past midnight, roll over to the new day
+setInterval(() => { if (today() !== render.lastDay) { render.lastDay = today(); render(); } }, 60 * 1000);
+render.lastDay = today();

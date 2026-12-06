@@ -50,6 +50,7 @@ const SCENES = {
 
 // Which painting fits this week? (Step 4 will make this smarter.)
 function chooseScene(s) {
+  if (s.scene) return s.scene;          // scoring.js has already decided
   if (s.storm) return "rough";
   if (s.festival || (s.villagers >= 10 && s.market >= 3)) return "great";
   return "mixed";
@@ -120,7 +121,7 @@ function drawVillage(state) {
   (sc.mist || []).forEach(([x, y], i) => life += `<ellipse class="mist" style="animation-delay:${-i * 9}s" cx="${X(x)}" cy="${Y(y)}" rx="${W * .3}" ry="${H * .05}" fill="url(#mistfill)"/>`);
   sc.smoke.forEach(([x, y], i) => life += smokePuffs(X(x), Y(y), k, i));
   // lamps glow: Sharek's bedtimes keep them lit
-  (sc.lamps || []).slice(0, state.lanternsLit).forEach(([x, y], i) =>
+  (sc.lamps || []).slice(0, Math.max(1, state.lanternsLit || 0)).forEach(([x, y], i) =>
     life += `<circle class="flicker" style="animation-delay:${i * .5}s" cx="${X(x)}" cy="${Y(y)}" r="${12 * k}" fill="url(#glow)"/>`);
   (sc.puddles || []).forEach(([x, y, r], i) =>
     life += `<ellipse class="ripple" style="animation-delay:${(i * .45).toFixed(2)}s" cx="${X(x)}" cy="${Y(y)}" rx="${r * k}" ry="${(r * k * .35).toFixed(1)}" fill="none" stroke="#e6eef4" stroke-width="1.2"/>`);
