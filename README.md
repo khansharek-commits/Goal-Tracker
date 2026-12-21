@@ -9,7 +9,7 @@ and the village of Riverside, with 16 villagers walking about, grows or crumbles
   villagers live, work and walk, `actors.js` draws them, `assets/` holds the artwork.
   The app sends it the 7-day village score; it does the rest.
 - `village.js` and `art/`: the earlier painted village (no longer shown, kept in case you want it back)
-- `scoring.js`: the rulebook (habits, targets, village mood, scorecards, date night jar)
+- `scoring.js`: the rulebook (habits, targets, village mood, scorecards, progress dashboard)
 - `app.js`: the page's brain (daily ticks, travel mode, drawing everything)
 - `db.js`: syncs the village through a secret GitHub Gist, like Career Quest
 

@@ -4,11 +4,11 @@
   One shared page for both of you. The first time, it asks whose phone this
   is; after that the "Today" card shows that person's habits to tick.
   Every tick is saved to the shared village (a secret GitHub Gist, see db.js)
-  and the village, scorecards and jar are worked out by scoring.js.
+  and the village, scorecards and progress are worked out by scoring.js.
 */
 import { openVillage, saveVillage, connect, disconnect, isConnected, syncNow } from "./db.js";
-import { PEOPLE, HABITS, JAR_PER_MISS, ymd, addDays, dow, weekStart, niceDay,
-         isDone, countsOn, scorecard, jar, village, news, weekStrip, summary, progress } from "./scoring.js";
+import { PEOPLE, HABITS, ymd, addDays, dow, weekStart, niceDay,
+         isDone, countsOn, scorecard, village, news, weekStrip, summary, progress } from "./scoring.js";
 
 // ---------- Small helpers ----------
 const $ = id => document.getElementById(id);
@@ -174,7 +174,6 @@ function renderProgress() {
       <div class="tile"><b>${p.avg === null ? "–" : pct(p.avg)}</b><span>village mood</span></div>
       <div class="tile"><b>${onTrack}/${goals.length}</b><span>goals on track</span></div>
       <div class="tile"><b>${p.feasts}</b><span>${p.feasts === 1 ? "feast" : "feasts"} 🍽</span></div>
-      <div class="tile"><b>$${p.added}</b><span>into the jar</span></div>
     </div>
     <h3>Village mood each day</h3>
     <div class="mood ${span}" role="group" aria-label="Village mood each day">
@@ -242,14 +241,6 @@ function render() {
 
   $("cards").innerHTML = cardHTML("sharek") + cardHTML("nicole");
 
-  const j = jar(data, now);
-  $("jar").innerHTML = `
-    <div style="font-size:2.2rem" aria-hidden="true">🫙</div>
-    <div>
-      <div class="amount">$${j.total}</div>
-      <p>Date night fund · $${JAR_PER_MISS} for each missed goal, added when each week ends
-         (hosting: when each month ends)</p>
-    </div>`;
 
   renderProgress();
 

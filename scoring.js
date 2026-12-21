@@ -9,13 +9,11 @@
     - how the village looks today (a rolling 7 days, so every day counts),
     - the village news line,
     - each scorecard for this week,
-    - the date night jar (settled each Sunday for the week just finished,
-      and at the end of each month for hosting).
+    - the week and month progress dashboard.
 */
 
 // ---------- The habits and their targets ----------
 export const PEOPLE = { sharek: "Sharek", nicole: "Nicole" };
-export const JAR_PER_MISS = 5;   // dollars per missed goal
 
 export const HABITS = {
   sharek: [
@@ -85,34 +83,6 @@ export function scorecard(data, who, today) {
     return { ...h, ...t, status, detail: t.skipped ? "paused ✈"
       : `${t.done} / ${t.target} ${h.per === "month" ? "this month" : h.unit}` };
   });
-}
-
-// ---------- The date night jar ----------
-// Only full weeks (Sunday to Saturday) after you started count, and only once they're over.
-export function jar(data, today) {
-  if (!data.startedAt) return { total: 0, history: [] };
-  const history = [];
-  let ws = weekStart(data.startedAt);
-  if (ws !== data.startedAt) ws = addDays(ws, 7);
-  for (; addDays(ws, 6) < today; ws = addDays(ws, 7)) {
-    for (const who of Object.keys(HABITS)) {
-      for (const h of HABITS[who].filter(h => h.per === "week")) {
-        const t = tally(data, who, h, weekDays(ws));
-        if (!t.skipped && !t.met) history.push({ when: ws, who, habit: h.short, done: t.done, target: t.target });
-      }
-    }
-  }
-  let ms = monthStart(data.startedAt);
-  if (ms !== data.startedAt) ms = nextMonth(ms);
-  for (; addDays(nextMonth(ms), -1) < today; ms = nextMonth(ms)) {
-    for (const who of Object.keys(HABITS)) {
-      for (const h of HABITS[who].filter(h => h.per === "month")) {
-        const t = tally(data, who, h, monthDays(ms));
-        if (!t.skipped && !t.met) history.push({ when: ms, who, habit: h.short, done: t.done, target: t.target });
-      }
-    }
-  }
-  return { total: history.length * JAR_PER_MISS, history };
 }
 
 // ---------- How the village looks today ----------
@@ -207,7 +177,6 @@ export function summary(data, today) {
       `${r.icon} ${r.short} ${r.skipped ? "paused" : r.done + "/" + r.target}${r.status === "ok" ? " ✓" : ""}`).join(" · "));
   }
   lines.push("The village is " + mood);
-  lines.push("🫙 Date night jar: $" + jar(data, today).total);
   return lines.join("\n");
 }
 
@@ -248,6 +217,5 @@ export function progress(data, today, span) {
   const sofar = mood.filter(m => m.state === "day");
   const avg = sofar.length ? sofar.reduce((a, m) => a + m.score, 0) / sofar.length : null;
   const feasts = days.filter(d => d <= today && isDone(data, d, "nicole", "host") && isDone(data, d, "nicole", "cook")).length;
-  const added = jar(data, today).history.filter(x => x.when >= from && x.when <= to).length * JAR_PER_MISS;
-  return { span, from, to, days, mood, people, avg, feasts, added };
+  return { span, from, to, days, mood, people, avg, feasts };
 }

@@ -73,13 +73,6 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 .card .wait { color: var(--ink-soft); font-weight: 800; white-space: nowrap; }
 .card .score { margin-top: 8px; font-weight: 800; font-size: .9rem; }
 
-/* ---------- Date night jar ---------- */
-.jar {
-  margin-top: 14px; background: var(--card); border: 1px solid var(--line);
-  border-radius: 18px; padding: 14px 16px; display: flex; align-items: center; gap: 14px;
-}
-.jar .amount { font-family: "Patrick Hand", cursive; font-size: 2.4rem; line-height: 1; }
-.jar p { margin: 0; font-size: .88rem; color: var(--ink-soft); }
 
 /* ---------- Big button ---------- */
 .big-btn {
@@ -264,7 +257,7 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 .seg button { font: 800 .85rem "Nunito", sans-serif; border: 0; background: none; color: var(--ink-soft); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(60,40,20,.2); }
 
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 4px; }
 .tile { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; text-align: center; }
 .tile b { display: block; font: 1.5rem/1.1 "Patrick Hand", cursive; color: var(--ink); }
 .tile span { font-size: .7rem; color: var(--ink-soft); line-height: 1.2; display: block; }
@@ -311,4 +304,3 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 .cal i.off { border-style: dashed; opacity: .35; }
 .cal i.away { background: #eee6d6; }
 .share-line { text-align: center; margin-top: 14px !important; }
-@media (max-width: 360px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
