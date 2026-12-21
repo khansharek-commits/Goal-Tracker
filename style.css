@@ -201,3 +201,58 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
   transition: opacity .25s, transform .25s; z-index: 10;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+
+/* ---------- Time of day: a see-through colour wash over the painting ---------- */
+.tint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; transition: background 2s; }
+.tint.dawn  { background: linear-gradient(#ffd3c4, #ffe9cf 55%, #fff); }
+.tint.dusk  { background: linear-gradient(#f79a6b, #f6b98a 45%, #c9a0b4); }
+.tint.night { background: linear-gradient(#1b2350, #2d3a73 55%, #364a7a); }
+.star    { animation: star 4s ease-in-out infinite; }
+.firefly { animation: firefly 8s ease-in-out infinite; }
+@keyframes star    { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
+@keyframes firefly {
+  0%, 100% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; } 50% { transform: translate(14px, -10px); opacity: .3; }
+  75% { transform: translate(-8px, -18px); opacity: 1; }
+}
+.scene { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.time-chip {
+  position: absolute; right: 8px; bottom: 8px; background: rgba(255, 250, 241, .9);
+  border: 1px solid #3b2f25; border-radius: 999px; padding: 2px 10px;
+  font: .95rem "Patrick Hand", cursive; color: var(--ink);
+}
+
+/* ---------- This week's dots on each habit ---------- */
+.strip { display: flex; gap: 4px; margin-top: 5px; }
+.strip i {
+  width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 .58rem "Nunito", sans-serif; font-style: normal;
+  border: 1.5px solid var(--line); color: var(--ink-soft); background: #fff;
+}
+.strip i.done   { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.strip i.now    { border-color: var(--ink); }
+
+.strip i.future { opacity: .55; }
+.strip i.off    { border-style: dashed; opacity: .4; }
+.strip i.away   { background: #eee6d6; }
+
+/* ---------- Share button ---------- */
+.share-btn {
+  display: block; width: 100%; margin-top: 14px; padding: 14px;
+  font: 800 1rem "Nunito", sans-serif; border-radius: 16px; cursor: pointer;
+  background: #fff; color: var(--ink); border: 2px solid var(--line);
+}
+.share-btn:active { transform: scale(.98); }
+
+/* ---------- A burst of sparkles when you tick a habit ---------- */
+.burst { position: fixed; pointer-events: none; z-index: 9; }
+.burst span { position: absolute; font-size: 1.3rem; animation: burst 1.3s ease-out forwards; }
+@keyframes burst {
+  0%   { transform: translate(0, 0) scale(.3); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .star, .firefly { animation: none; } .burst { display: none; } }
+/* the stormy painting is already dark, so its evening wash is gentler */
+.tint.dusk.gloomy  { background: linear-gradient(#e9b79a, #efd0b8); }
+.tint.night.gloomy { background: linear-gradient(#5a6594, #6f7cab); }

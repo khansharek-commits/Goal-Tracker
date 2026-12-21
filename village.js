@@ -24,6 +24,10 @@ const SCENES = {
     sparkles: [[58, 18.5], [66, 21], [74, 17.5], [84, 20], [93, 17.8]],
     butterflies: [[30, 84], [64, 90], [16, 62]],
     birds: true,
+    // after dark: street lamps (Sharek's bedtimes keep them lit) and cosy windows
+    lamps: [[47.3, 45], [60.7, 46.5], [67, 52], [47.5, 62], [36, 49]],
+    windows: [[80, 43], [88, 44], [74, 47], [23.5, 49], [25, 73], [77, 78]],
+    moon: [12, 10],
   },
   // An okay week: quieter village, a few stalls.
   mixed: {
@@ -34,6 +38,9 @@ const SCENES = {
     sparkles: [[60, 20], [70, 22], [86, 19.5], [95, 21]],
     butterflies: [[28, 86], [66, 88]],
     birds: true,
+    lamps: [[37.2, 48], [48.2, 46], [63, 47.5], [31.6, 59], [45.2, 68.5], [69.7, 56.5]],
+    windows: [[78, 46], [86, 47], [20.5, 54], [23, 80], [78, 79]],
+    moon: [12, 10],
   },
   // A rough week: storm, puddles, the market has packed up.
   rough: {
@@ -44,7 +51,8 @@ const SCENES = {
     lamps: [[34.8, 50.6], [66.1, 50.6], [34.9, 61.2], [66.1, 61.2]],
     puddles: [[63, 71.5, 7], [43.5, 78.2, 5], [78.5, 58.5, 5], [17.5, 57.5, 5], [74, 89, 4]],
     mist: [[30, 30], [70, 27]],
-    storm: true,
+    storm: true, alwaysLit: true,    // it's so gloomy the lamps are on all day
+    windows: [[80.5, 39.5], [87.5, 39.5], [80.5, 45], [16.5, 74]],
   },
 };
 
@@ -107,31 +115,68 @@ function rain(W, H) {
     <rect class="flash" width="${W}" height="${H}" fill="#fff"/>`;
 }
 
+// The night sky: a moon and some stars in the top strip of the painting.
+function nightSky(sc, W, H, k) {
+  let out = "";
+  for (let i = 0; i < 26; i++) {
+    const x = (i * 37.9 + 11) % 100, y = (i * 7.3) % 15 + 1;
+    out += `<circle class="star" style="animation-delay:${(i * .37 % 4).toFixed(2)}s" cx="${(x / 100 * W).toFixed(0)}" cy="${(y / 100 * H).toFixed(0)}" r="${(.5 * k).toFixed(1)}" fill="#fff"/>`;
+  }
+  if (sc.moon) {
+    const mx = sc.moon[0] / 100 * W, my = sc.moon[1] / 100 * H;
+    out += `<circle cx="${mx}" cy="${my}" r="${26 * k}" fill="url(#moonglow)"/>
+            <circle cx="${mx}" cy="${my}" r="${7 * k}" fill="#fdf6d8"/>
+            <circle cx="${mx + 3 * k}" cy="${my - 2 * k}" r="${6.2 * k}" fill="#232a4d" opacity=".55"/>`;
+  }
+  return out;
+}
+
+// Fireflies drift about where the butterflies play in the daytime.
+function firefly(x, y, k, i) {
+  return `<g transform="translate(${x} ${y})"><circle class="firefly" style="animation-delay:${(-i * 1.9).toFixed(1)}s;animation-duration:${7 + i % 3}s" r="${(1.1 * k).toFixed(1)}" fill="#f6f39a"/></g>`;
+}
+
 // ---------- Put it all together ----------
 function drawVillage(state) {
   const sc = SCENES[chooseScene(state)];
   const { w: W, h: H } = sc;
   const X = p => (p / 100 * W).toFixed(1), Y = p => (p / 100 * H).toFixed(1);
   const k = sc.bubbleSize;
+  const time = state.time || "day";            // "dawn", "day", "dusk" or "night"
+  const dark = time === "night", dim = dark || time === "dusk";
   let life = `<defs><radialGradient id="glow"><stop offset="0" stop-color="#ffd77a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd77a" stop-opacity="0"/></radialGradient>
-    <radialGradient id="mistfill"><stop offset="0" stop-color="#e8eef0" stop-opacity=".5"/><stop offset="1" stop-color="#e8eef0" stop-opacity="0"/></radialGradient></defs>`;
+    <radialGradient id="mistfill"><stop offset="0" stop-color="#e8eef0" stop-opacity=".5"/><stop offset="1" stop-color="#e8eef0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="moonglow"><stop offset="0" stop-color="#fdf6d8" stop-opacity=".45"/><stop offset="1" stop-color="#fdf6d8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="window"><stop offset="0" stop-color="#ffc85a" stop-opacity=".95"/><stop offset="1" stop-color="#ffc85a" stop-opacity="0"/></radialGradient></defs>`;
 
-  if (sc.birds) life += birds(W, H, k * .9);
-  (sc.sparkles || []).forEach(([x, y], i) => life += sparkle(X(x), Y(y), k * .7, i));
+  if (dark && !sc.storm) life += nightSky(sc, W, H, k);
+  if (sc.birds && !dark) life += birds(W, H, k * .9);
+  if (!dim) (sc.sparkles || []).forEach(([x, y], i) => life += sparkle(X(x), Y(y), k * .7, i));
   (sc.mist || []).forEach(([x, y], i) => life += `<ellipse class="mist" style="animation-delay:${-i * 9}s" cx="${X(x)}" cy="${Y(y)}" rx="${W * .3}" ry="${H * .05}" fill="url(#mistfill)"/>`);
   sc.smoke.forEach(([x, y], i) => life += smokePuffs(X(x), Y(y), k, i));
   // lamps glow: Sharek's bedtimes keep them lit
-  (sc.lamps || []).slice(0, Math.max(1, state.lanternsLit || 0)).forEach(([x, y], i) =>
+  if (dim || sc.alwaysLit) (sc.lamps || []).slice(0, Math.max(1, state.lanternsLit || 0)).forEach(([x, y], i) =>
     life += `<circle class="flicker" style="animation-delay:${i * .5}s" cx="${X(x)}" cy="${Y(y)}" r="${12 * k}" fill="url(#glow)"/>`);
+  // windows light up as it gets dark
+  if (dim) (sc.windows || []).forEach(([x, y], i) =>
+    life += `<circle class="flicker" style="animation-delay:${(i * .8).toFixed(1)}s;animation-duration:4s" cx="${X(x)}" cy="${Y(y)}" r="${(dark ? 9 : 6) * k}" fill="url(#window)"/>`);
   (sc.puddles || []).forEach(([x, y, r], i) =>
     life += `<ellipse class="ripple" style="animation-delay:${(i * .45).toFixed(2)}s" cx="${X(x)}" cy="${Y(y)}" rx="${r * k}" ry="${(r * k * .35).toFixed(1)}" fill="none" stroke="#e6eef4" stroke-width="1.2"/>`);
-  (sc.butterflies || []).forEach(([x, y], i) => life += butterfly(X(x), Y(y), k * .9, i));
-  sc.talkers.forEach(([x, y, text, colour], i) => life += talk(X(x), Y(y), text, colour, i * 1.7, k));
+  if (dark) {
+    (sc.butterflies || sc.puddles || []).forEach(([x, y], i) => {
+      for (let n = 0; n < 3; n++) life += firefly(X(x + n * 5 - 5), Y(y - n * 4), k, i * 3 + n);
+    });
+    life += talk(X(sc.talkers[0][0]), Y(sc.talkers[0][1]), "zzz", "#3f6fa0", 1, k);   // most villagers are asleep
+  } else {
+    (sc.butterflies || []).forEach(([x, y], i) => life += butterfly(X(x), Y(y), k * .9, i));
+    sc.talkers.forEach(([x, y, text, colour], i) => life += talk(X(x), Y(y), text, colour, i * 1.7, k));
+  }
   life += heart(X(sc.couple[0]), Y(sc.couple[1]), k);
   if (sc.storm) life += rain(W, H);
 
   return `<div class="stage">
     <img src="${sc.img}" width="${W}" height="${H}" alt="Our village, painted">
+    <div class="tint ${time}${sc.storm ? " gloomy" : ""}"></div>
     <svg class="life" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${life}</svg>
   </div>`;
 }

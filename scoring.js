@@ -183,3 +183,30 @@ export function news(data, today, v) {
     return `A villager is packing their bags: no gym for ${daysSince(data, "sharek", "gym", today)} days.`;
   return "The bakery chimney has gone cold. Nobody has cooked at home for a few days.";
 }
+
+
+// ---------- This week at a glance: seven dots, Sunday to Saturday ----------
+// Each dot is "done", "todo" (a day that has passed or is today), "future",
+// "off" (a day this habit doesn't count, like Friday bedtime) or "away".
+export function weekStrip(data, who, h, today) {
+  return weekDays(weekStart(today)).map(d => ({
+    letter: "SMTWTFS"[dow(d)], today: d === today,
+    state: !countsOn(h, d) ? "off" : isDone(data, d, who, h.id) ? "done"
+         : isAway(data, d, who) ? "away" : d > today ? "future" : "todo",
+  }));
+}
+
+// ---------- A summary you can text to each other ----------
+export function summary(data, today) {
+  const v = village(data, today);
+  const mood = { great: "thriving ☀️", mixed: "ticking along 🌤", rough: "under storm clouds 🌧" }[v.scene];
+  const lines = ["🏡 Our Village · week of " + niceDay(weekStart(today)).split(" ").slice(1).join(" ")];
+  for (const who of Object.keys(HABITS)) {
+    const rows = scorecard(data, who, today);
+    lines.push(PEOPLE[who] + ": " + rows.map(r =>
+      `${r.icon} ${r.short} ${r.skipped ? "paused" : r.done + "/" + r.target}${r.status === "ok" ? " ✓" : ""}`).join(" · "));
+  }
+  lines.push("The village is " + mood);
+  lines.push("🫙 Date night jar: $" + jar(data, today).total);
+  return lines.join("\n");
+}

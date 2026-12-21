@@ -8,7 +8,7 @@
 */
 import { openVillage, saveVillage, connect, disconnect, isConnected, syncNow } from "./db.js";
 import { PEOPLE, HABITS, JAR_PER_MISS, ymd, addDays, dow, weekStart, niceDay,
-         isDone, countsOn, scorecard, jar, village, news } from "./scoring.js";
+         isDone, countsOn, scorecard, jar, village, news, weekStrip, summary } from "./scoring.js";
 
 // ---------- Small helpers ----------
 const $ = id => document.getElementById(id);
@@ -20,6 +20,29 @@ const today = () => ymd(new Date());
 
 let data = {};                         // the shared village notebook
 let me = store.get("village-me");      // whose phone is this? "sharek" or "nicole"
+
+// What time is it in the village? It follows this phone's clock.
+function timeOfDay() {
+  const h = new Date().getHours();
+  return h < 5 ? "night" : h < 7 ? "dawn" : h < 17 ? "day" : h < 20 ? "dusk" : "night";
+}
+const TIMES = ["dawn", "day", "dusk", "night"];
+const TIME_NAMES = { dawn: "🌅 Dawn", day: "☀️ Day", dusk: "🌇 Dusk", night: "🌙 Night" };
+let peek = null;                       // tap the village to peek at another time of day
+
+// A little burst of sparkles over the village when a habit is ticked
+function burst() {
+  const r = $("scene").getBoundingClientRect();
+  const b = document.createElement("div");
+  b.className = "burst";
+  b.style.left = r.left + r.width / 2 + "px"; b.style.top = r.top + r.height / 2 + "px";
+  b.innerHTML = Array.from({ length: 12 }, (_, i) => {
+    const a = i / 12 * Math.PI * 2, d = 70 + (i % 3) * 30;
+    return `<span style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px">${["✨", "🌸", "⭐"][i % 3]}</span>`;
+  }).join("");
+  document.body.append(b);
+  setTimeout(() => b.remove(), 1400);
+}
 
 function toast(text) {
   const t = $("toast");
@@ -61,7 +84,9 @@ function renderToday() {
         <button class="tick-row ${done ? "done" : ""}" data-habit="${h.id}" aria-pressed="${done}">
           <span class="icon">${h.icon}</span>
           <span><strong>${h.today}</strong>
-            <small>${c.detail}${h.per === "week" ? " this week" : ""}</small></span>
+            <small>${c.detail}${h.per === "week" ? " this week" : ""}</small>
+            ${h.per === "week" ? `<span class="strip" aria-hidden="true">${weekStrip(data, me, h, day).map(d =>
+              `<i class="${d.state}${d.today ? " now" : ""}">${d.letter}</i>`).join("")}</span>` : ""}</span>
           <span class="check" aria-hidden="true">${done ? "✓" : ""}</span>
         </button>`;
     }).join("")}
@@ -77,6 +102,7 @@ function renderToday() {
       const feast = me === "nicole" && ((h.id === "host" && isDone(data, day, "nicole", "cook")) ||
                                         (h.id === "cook" && isDone(data, day, "nicole", "host")));
       toast(feast ? "🍽 It's a village feast!" : h.cheer);
+      burst();
     }
   });
   $("switch-person").onclick = () => { me = null; store.set("village-me", ""); render(); };
@@ -110,8 +136,12 @@ function render() {
     if (!data.log?.[now]?.[who]?.away) saveVillage({ [`log.${now}.${who}.away`]: true });
   }
 
-  $("scene").innerHTML = drawVillage(v) + (travelling.length
-    ? `<div class="banner">✈ ${travelling.map(k => PEOPLE[k]).join(" & ")} ${travelling.length > 1 ? "are" : "is"} travelling · village paused</div>` : "");
+  v.time = peek || timeOfDay();
+  const sceneHTML = drawVillage(v) + (travelling.length
+    ? `<div class="banner">✈ ${travelling.map(k => PEOPLE[k]).join(" & ")} ${travelling.length > 1 ? "are" : "is"} travelling · village paused</div>` : "")
+    + (peek ? `<div class="time-chip">${TIME_NAMES[peek]}</div>` : "");
+  // only redraw the picture when something changed, so the animations don't restart
+  if (sceneHTML !== render.sceneHTML) { $("scene").innerHTML = sceneHTML; render.sceneHTML = sceneHTML; }
   $("news").textContent = news(data, now, v);
 
   renderWho();
@@ -127,6 +157,15 @@ function render() {
       <p>Date night fund · $${JAR_PER_MISS} for each missed goal, added when each week ends
          (hosting: when each month ends)</p>
     </div>`;
+
+  $("share").onclick = async () => {
+    const text = summary(data, today());
+    try {
+      if (navigator.share) await navigator.share({ text });       // iPhone's share sheet (Messages, WhatsApp…)
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toast("Copied! Paste it into a message."); }
+      else prompt("Copy this and paste it into a message:", text);
+    } catch (e) { if (e.name !== "AbortError") toast("Couldn't share just now."); }
+  };
 
   // Travel mode: one switch each
   $("travel").innerHTML = `<h3>✈ Travel mode</h3>
@@ -176,5 +215,18 @@ $("village-page").hidden = false;
 openVillage(incoming => { data = incoming || {}; render(); },
             status => { $("sync").textContent = status; });
 // if the app stays open past midnight, roll over to the new day
-setInterval(() => { if (today() !== render.lastDay) { render.lastDay = today(); render(); } }, 60 * 1000);
-render.lastDay = today();
+// (and the village's time of day keeps up with the clock)
+setInterval(() => {
+  if (today() !== render.lastDay || timeOfDay() !== render.lastTime) {
+    render.lastDay = today(); render.lastTime = timeOfDay(); render();
+  }
+}, 60 * 1000);
+render.lastDay = today(); render.lastTime = timeOfDay();
+
+// Tap the village to peek at dawn, day, dusk and night. It goes back by itself.
+$("scene").onclick = () => {
+  peek = TIMES[(TIMES.indexOf(peek || timeOfDay()) + 1) % TIMES.length];
+  render();
+  clearTimeout($("scene").timer);
+  $("scene").timer = setTimeout(() => { peek = null; render(); }, 12000);
+};
