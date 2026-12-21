@@ -4,7 +4,7 @@
   Just like Career Quest, the village is saved in a secret GitHub Gist
   (a private little file in Sharek's GitHub account) called our-village.json.
   Each phone pastes a GitHub token once, then:
-    - reads the Gist when the app opens, and every 30 seconds after that,
+    - reads the Gist when the app opens, and every 15 seconds after that,
     - writes to it a moment after either of you changes something.
 
   Without a token the app runs in "practice mode": saved on this phone only.
@@ -12,7 +12,7 @@
 
 const FILE = "our-village.json";
 const API = "https://api.github.com";
-const POLL_MS = 30 * 1000;
+const POLL_MS = 15 * 1000;
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -151,7 +151,7 @@ function sync() {
 export function openVillage(changeFn, statusFn) {
   onChange = changeFn; onStatus = statusFn;
   onChange(data);
-  // check for the other phone's changes every 30 seconds, and whenever the app is reopened
+  // check for the other phone's changes every 15 seconds, and whenever the app is reopened
   setInterval(() => { if (document.visibilityState === "visible") sync(); }, POLL_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
   if (!token) { onStatus("Practice mode · saved on this phone only"); return; }

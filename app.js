@@ -281,3 +281,31 @@ openVillage(incoming => { data = incoming || {}; render(); },
 setInterval(() => { if (today() !== render.lastDay) { render.lastDay = today(); render(); } }, 60 * 1000);
 render.lastDay = today();
 
+// ---------- Keep the Home Screen app up to date ----------
+// iPhones keep Home Screen apps paused in the background and reuse old copies
+// of the files. Whenever the app comes back to the front, we compare each file
+// with a fresh copy from GitHub. If anything changed, we fetch the new files
+// and reload, so you always get the latest version.
+const FILES = ["./", "style.css", "app.js", "db.js", "scoring.js",
+  "riverside/index.html?tracker", "riverside/vale.js", "riverside/actors.js", "riverside/life.js"];
+let checking = false, lastCheck = 0;
+async function checkForUpdate(byHand) {
+  if (checking || (!byHand && Date.now() - lastCheck < 60 * 1000)) return;
+  checking = true; lastCheck = Date.now();
+  try {
+    const text = (f, cache) => fetch(f, { cache }).then(r => r.ok ? r.text() : null, () => null);
+    let changed = false;
+    for (const f of FILES) {
+      const [mine, fresh] = await Promise.all([text(f, "force-cache"), text(f, "no-store")]);
+      if (mine !== null && fresh !== null && mine !== fresh) { changed = true; break; }
+    }
+    if (changed) {
+      toast("✨ Getting the latest version…");
+      await Promise.all(FILES.map(f => fetch(f, { cache: "reload" }).catch(() => {})));
+      setTimeout(() => location.reload(), 700);
+    } else if (byHand) toast("You're on the latest version ✓");
+  } finally { checking = false; }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
+setTimeout(checkForUpdate, 3000);
+$("update").onclick = () => checkForUpdate(true);
