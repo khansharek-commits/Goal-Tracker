@@ -8,7 +8,7 @@
 */
 import { openVillage, saveVillage, connect, disconnect, isConnected, syncNow } from "./db.js";
 import { PEOPLE, HABITS, JAR_PER_MISS, ymd, addDays, dow, weekStart, niceDay,
-         isDone, countsOn, scorecard, jar, village, news, weekStrip, summary } from "./scoring.js";
+         isDone, countsOn, scorecard, jar, village, news, weekStrip, summary, progress } from "./scoring.js";
 
 // ---------- Small helpers ----------
 const $ = id => document.getElementById(id);
@@ -117,6 +117,89 @@ function cardHTML(who) {
     </article>`;
 }
 
+// ---------- The progress dashboard ----------
+let span = store.get("village-span") || "week";       // "week" or "month"
+let picked = null;                                     // the day tapped on the mood chart
+const MOOD = { great: "Thriving", mixed: "Ticking along", rough: "Stormy" };
+const shortDay = d => new Date(d + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+function renderProgress() {
+  const now = today();
+  const p = progress(data, now, span);
+  const pct = x => Math.round(x * 100) + "%";
+  const goals = Object.values(p.people).flat().filter(h => h.target !== null);
+  const onTrack = goals.filter(h => h.status !== "behind").length;
+  const title = span === "week"
+    ? "Week of " + shortDay(p.from).replace(/^\w+ /, "")
+    : new Date(p.from + "T12:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+  // village mood: one bar per day, taller = happier village
+  const sel = p.mood.find(m => m.date === picked) || p.mood.find(m => m.date === now) || p.mood[0];
+  const bars = p.mood.map((m, i) => {
+    const label = span === "week" ? "SMTWTFS"[i] : (i % 7 === 0 ? String(+m.date.slice(8)) : "");
+    const h = m.state === "day" ? Math.max(4, m.score * 100) : 0;
+    return `<button class="bar ${m.state}${m.date === sel.date ? " sel" : ""}${m.date === now ? " now" : ""}" data-day="${m.date}"
+      aria-label="${shortDay(m.date)}: ${m.state === "day" ? pct(m.score) + ", " + MOOD[m.scene] : m.state === "future" ? "still to come" : "before the village started"}">
+      <span class="fill" style="height:${h}%"></span><span class="lab">${label}</span></button>`;
+  }).join("");
+  const detail = sel.state === "day"
+    ? `<strong>${shortDay(sel.date)}</strong> · ${pct(sel.score)} · ${MOOD[sel.scene]}${sel.feast ? " · 🍽 feast" : sel.festival ? " · 🎉 festival" : ""}`
+    : `<strong>${shortDay(sel.date)}</strong> · ${sel.state === "future" ? "still to come" : "before the village started"}`;
+
+  const chip = { met: "✓ Goal met", track: "On track", behind: "! Behind", info: "" };
+  const habit = (who, h) => {
+    const pctDone = h.target ? Math.min(100, h.done / h.target * 100) : 0;
+    const lead = span === "month" ? new Date(p.from + "T12:00").getDay() : 0;   // calendar starts on Sunday
+    const cells = Array(lead).fill('<i class="blank"></i>').join("") + h.days.map(d =>
+      `<i class="${d.state}${d.date === now ? " now" : ""}" title="${shortDay(d.date)}">${span === "week" ? "SMTWTFS"[new Date(d.date + "T12:00").getDay()] : +d.date.slice(8)}</i>`).join("");
+    return `<div class="goal">
+      <div class="goal-top"><span>${h.icon} ${h.short}</span>
+        <span class="num">${h.target === null ? `${h.done} this week <small>(goal: 1 a month)</small>` : `${h.done} / ${h.target}`}</span></div>
+      ${h.target === null ? "" : `<div class="track"><span class="${who}" style="width:${pctDone}%"></span></div>`}
+      ${h.status === "info" ? "" : `<div class="chip is-${h.status}">${chip[h.status]}</div>`}
+      <div class="cal ${span}">${cells}</div>
+    </div>`;
+  };
+
+  $("progress").innerHTML = `
+    <div class="prog-head">
+      <h2>How we're doing</h2>
+      <div class="seg" role="group" aria-label="Show">
+        <button data-span="week" aria-pressed="${span === "week"}">Week</button>
+        <button data-span="month" aria-pressed="${span === "month"}">Month</button>
+      </div>
+    </div>
+    <p class="small">${title}</p>
+    <div class="tiles">
+      <div class="tile"><b>${p.avg === null ? "–" : pct(p.avg)}</b><span>village mood</span></div>
+      <div class="tile"><b>${onTrack}/${goals.length}</b><span>goals on track</span></div>
+      <div class="tile"><b>${p.feasts}</b><span>${p.feasts === 1 ? "feast" : "feasts"} 🍽</span></div>
+      <div class="tile"><b>$${p.added}</b><span>into the jar</span></div>
+    </div>
+    <h3>Village mood each day</h3>
+    <div class="mood ${span}" role="group" aria-label="Village mood each day">
+      <span class="line l80"><em>thriving</em></span><span class="line l45"><em>stormy below</em></span>${bars}
+    </div>
+    <p class="detail small">${detail}</p>
+    ${Object.entries(p.people).map(([who, hs]) => `
+      <h3 class="who-head"><span class="dot" style="background:var(--${who})"></span>${PEOPLE[who]}</h3>
+      ${hs.map(h => habit(who, h)).join("")}`).join("")}
+    <p class="small share-line"><button class="link" id="share">💌 Send this week as a text</button></p>`;
+
+  $("progress").querySelectorAll("[data-span]").forEach(b => b.onclick = () => {
+    span = b.dataset.span; store.set("village-span", span); picked = null; renderProgress();
+  });
+  $("progress").querySelectorAll("[data-day]").forEach(b => b.onclick = () => { picked = b.dataset.day; renderProgress(); });
+  $("share").onclick = async () => {
+    const text = summary(data, today());
+    try {
+      if (navigator.share) await navigator.share({ text });       // iPhone's share sheet (Messages, WhatsApp…)
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toast("Copied! Paste it into a message."); }
+      else prompt("Copy this and paste it into a message:", text);
+    } catch (e) { if (e.name !== "AbortError") toast("Couldn't share just now."); }
+  };
+}
+
 // ---------- Draw the whole page ----------
 function render() {
   const now = today();
@@ -168,14 +251,7 @@ function render() {
          (hosting: when each month ends)</p>
     </div>`;
 
-  $("share").onclick = async () => {
-    const text = summary(data, today());
-    try {
-      if (navigator.share) await navigator.share({ text });       // iPhone's share sheet (Messages, WhatsApp…)
-      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toast("Copied! Paste it into a message."); }
-      else prompt("Copy this and paste it into a message:", text);
-    } catch (e) { if (e.name !== "AbortError") toast("Couldn't share just now."); }
-  };
+  renderProgress();
 
   // Cloud sync: paste the GitHub token once per phone
   $("cloud").innerHTML = isConnected()

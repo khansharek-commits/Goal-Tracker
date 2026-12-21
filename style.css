@@ -256,3 +256,59 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 /* the stormy painting is already dark, so its evening wash is gentler */
 .tint.dusk.gloomy  { background: linear-gradient(#e9b79a, #efd0b8); }
 .tint.night.gloomy { background: linear-gradient(#5a6594, #6f7cab); }
+
+/* ---------- Progress dashboard ---------- */
+.prog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.prog-head h2 { margin: 0; }
+.seg { display: flex; background: #f1e6d3; border-radius: 999px; padding: 3px; }
+.seg button { font: 800 .85rem "Nunito", sans-serif; border: 0; background: none; color: var(--ink-soft); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(60,40,20,.2); }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+.tile { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; text-align: center; }
+.tile b { display: block; font: 1.5rem/1.1 "Patrick Hand", cursive; color: var(--ink); }
+.tile span { font-size: .7rem; color: var(--ink-soft); line-height: 1.2; display: block; }
+
+.progress h3 { font-size: .95rem; margin: 16px 0 6px; }
+.mood { position: relative; display: flex; align-items: stretch; gap: 2px; height: 120px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.mood .line { position: absolute; left: 0; right: 0; border-top: 1px dashed #d9c8ad; pointer-events: none; }
+.mood .l80 { bottom: calc(18px + .8 * (100% - 18px)); }
+.mood .l45 { bottom: calc(18px + .45 * (100% - 18px)); }
+.mood .line em { position: absolute; right: 0; top: -15px; font-size: .65rem; font-style: normal; color: var(--ink-soft); background: var(--card); padding: 0 3px; }
+.bar { flex: 1; position: relative; border: 0; background: none; padding: 0; cursor: pointer; min-width: 0; -webkit-tap-highlight-color: transparent; }
+.bar .fill { position: absolute; left: 1px; right: 1px; bottom: 0; background: #5f8f4a; border-radius: 4px 4px 0 0; }
+.bar.before .fill, .bar.future .fill { display: none; }
+.bar.future::after, .bar.before::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 0; height: 3px; border-radius: 2px; background: var(--line); }
+.bar.sel .fill { background: #3f6b2f; }
+.bar.sel::before { content: ""; position: absolute; inset: 0 0 0 0; background: rgba(95,143,74,.10); border-radius: 4px; }
+.bar .lab { position: absolute; left: 0; right: 0; bottom: -18px; font: 800 .65rem "Nunito", sans-serif; color: var(--ink-soft); text-align: center; white-space: nowrap; }
+.bar.now .lab { color: var(--ink); }
+.mood.week .bar { max-width: none; }
+.bar:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 4px; }
+.detail { margin: 8px 0 0 !important; min-height: 1.3em; }
+
+.who-head { display: flex; align-items: center; gap: 8px; font-family: "Patrick Hand", cursive; font-weight: 400; font-size: 1.35rem !important; }
+.who-head .dot { width: 12px; height: 12px; border-radius: 50%; }
+.goal { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 8px; }
+.goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 800; font-size: .92rem; }
+.goal .num { font-variant-numeric: tabular-nums; }
+.goal .num small { font-weight: 600; }
+.track { height: 8px; background: #f1e6d3; border-radius: 999px; margin-top: 7px; overflow: hidden; }
+.track span { display: block; height: 100%; border-radius: 999px; }
+.track .sharek { background: var(--sharek); }
+.track .nicole { background: var(--nicole); }
+.chip { display: inline-block; font-size: .72rem; font-weight: 800; margin-top: 6px; color: var(--ink-soft); }
+.chip.is-met { color: #3f6b2f; }
+.chip.is-behind { color: #b0473b; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+.cal i { font: 800 .62rem/1 "Nunito", sans-serif; font-style: normal; aspect-ratio: 1; max-height: 26px; display: grid; place-items: center;
+         border-radius: 50%; border: 1.5px solid var(--line); color: var(--ink-soft); background: #fff; }
+.cal.week i { max-height: 24px; }
+.cal i.blank { border: 0; background: none; }
+.cal i.done { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.cal i.now { border-color: var(--ink); }
+.cal i.future, .cal i.before { opacity: .45; }
+.cal i.off { border-style: dashed; opacity: .35; }
+.cal i.away { background: #eee6d6; }
+.share-line { text-align: center; margin-top: 14px !important; }
+@media (max-width: 360px) { .tiles { grid-template-columns: repeat(2, 1fr); } }

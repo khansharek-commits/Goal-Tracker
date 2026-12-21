@@ -210,3 +210,44 @@ export function summary(data, today) {
   lines.push("🫙 Date night jar: $" + jar(data, today).total);
   return lines.join("\n");
 }
+
+// ---------- The progress dashboard: this week or this month ----------
+// For each day: the village mood. For each habit: how many done against the
+// goal for the period, and whether you're on track with the days gone so far.
+// Weekly goals are scaled up for a month (gym 3 a week ≈ 13 in December).
+export function progress(data, today, span) {
+  const from = span === "week" ? weekStart(today) : monthStart(today);
+  const to = span === "week" ? addDays(from, 6) : addDays(nextMonth(from), -1);
+  const days = range(from, to);
+  const start = data.startedAt;
+  const begun = d => start && d >= start;
+
+  const mood = days.map(d => d > today ? { date: d, state: "future" }
+    : !begun(d) ? { date: d, state: "before" }
+    : { date: d, state: "day", ...village(data, d) });
+
+  const people = {};
+  for (const who of Object.keys(HABITS)) {
+    people[who] = HABITS[who].map(h => {
+      const allowed = days.filter(d => countsOn(h, d));
+      const home = allowed.filter(d => begun(d) && !isAway(data, d, who));
+      const done = home.filter(d => isDone(data, d, who, h.id)).length;
+      let target = null;                      // hosting has no weekly goal
+      if (h.per === "month") { if (span === "month" && home.length) target = h.target; }
+      else target = Math.round(h.target * home.length / (h.days ? h.days.length : 7));
+      const gone = home.filter(d => d <= today).length;
+      const soFar = target ? target * gone / home.length : 0;
+      const status = target === null ? "info" : done >= target ? "met" : done + 0.5 >= soFar ? "track" : "behind";
+      const dayStates = days.map(d => ({ date: d,
+        state: !countsOn(h, d) ? "off" : isDone(data, d, who, h.id) ? "done"
+             : isAway(data, d, who) ? "away" : d > today ? "future" : !begun(d) ? "before" : "todo" }));
+      return { ...h, done, target, status, days: dayStates };
+    });
+  }
+
+  const sofar = mood.filter(m => m.state === "day");
+  const avg = sofar.length ? sofar.reduce((a, m) => a + m.score, 0) / sofar.length : null;
+  const feasts = days.filter(d => d <= today && isDone(data, d, "nicole", "host") && isDone(data, d, "nicole", "cook")).length;
+  const added = jar(data, today).history.filter(x => x.when >= from && x.when <= to).length * JAR_PER_MISS;
+  return { span, from, to, days, mood, people, avg, feasts, added };
+}
