@@ -21,14 +21,6 @@ const today = () => ymd(new Date());
 let data = {};                         // the shared village notebook
 let me = store.get("village-me");      // whose phone is this? "sharek" or "nicole"
 
-// What time is it in the village? It follows this phone's clock.
-function timeOfDay() {
-  const h = new Date().getHours();
-  return h < 5 ? "night" : h < 7 ? "dawn" : h < 17 ? "day" : h < 20 ? "dusk" : "night";
-}
-const TIMES = ["dawn", "day", "dusk", "night"];
-const TIME_NAMES = { dawn: "🌅 Dawn", day: "☀️ Day", dusk: "🌇 Dusk", night: "🌙 Night" };
-let peek = null;                       // tap the village to peek at another time of day
 
 // A little burst of sparkles over the village when a habit is ticked
 function burst() {
@@ -136,12 +128,29 @@ function render() {
     if (!data.log?.[now]?.[who]?.away) saveVillage({ [`log.${now}.${who}.away`]: true });
   }
 
-  v.time = peek || timeOfDay();
-  const sceneHTML = drawVillage(v) + (travelling.length
-    ? `<div class="banner">✈ ${travelling.map(k => PEOPLE[k]).join(" & ")} ${travelling.length > 1 ? "are" : "is"} travelling · village paused</div>` : "")
-    + (peek ? `<div class="time-chip">${TIME_NAMES[peek]}</div>` : "");
-  // only redraw the picture when something changed, so the animations don't restart
-  if (sceneHTML !== render.sceneHTML) { $("scene").innerHTML = sceneHTML; render.sceneHTML = sceneHTML; }
+  // The village itself is Riverside (in the riverside/ folder), shown in a frame.
+  // We send it the village score; it does the walking, building and weather.
+  const host = $("scene");
+  let frame = host.querySelector("iframe");
+  if (!frame) {
+    frame = document.createElement("iframe");
+    frame.title = "Riverside";
+    frame.src = "./riverside/index.html?tracker";
+    frame.style.cssText = "display:block;border:0;width:100%;height:560px";
+    host.replaceChildren(frame);
+    frame.onload = () => frame.sendScore?.();
+    window.addEventListener("message", e => {
+      if (e.source === frame.contentWindow && e.origin === location.origin && e.data?.type === "valeHeight")
+        frame.style.height = e.data.h + "px";
+    });
+  }
+  const history={}
+  for(let i=1;i<=7;i++){
+    const d=addDays(now,-i)
+    history[d]={...village(data,d),paused:Object.keys(PEOPLE).some(k=>data.log?.[d]?.[k]?.away)}
+  }
+  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:!!travelling.length,history},location.origin)
+  frame.sendScore()
   $("news").textContent = news(data, now, v);
 
   renderWho();
@@ -215,18 +224,6 @@ $("village-page").hidden = false;
 openVillage(incoming => { data = incoming || {}; render(); },
             status => { $("sync").textContent = status; });
 // if the app stays open past midnight, roll over to the new day
-// (and the village's time of day keeps up with the clock)
-setInterval(() => {
-  if (today() !== render.lastDay || timeOfDay() !== render.lastTime) {
-    render.lastDay = today(); render.lastTime = timeOfDay(); render();
-  }
-}, 60 * 1000);
-render.lastDay = today(); render.lastTime = timeOfDay();
+setInterval(() => { if (today() !== render.lastDay) { render.lastDay = today(); render(); } }, 60 * 1000);
+render.lastDay = today();
 
-// Tap the village to peek at dawn, day, dusk and night. It goes back by itself.
-$("scene").onclick = () => {
-  peek = TIMES[(TIMES.indexOf(peek || timeOfDay()) + 1) % TIMES.length];
-  render();
-  clearTimeout($("scene").timer);
-  $("scene").timer = setTimeout(() => { peek = null; render(); }, 12000);
-};

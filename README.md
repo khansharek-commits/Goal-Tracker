@@ -1,14 +1,16 @@
 # Our Village
 
 A cosy shared habit tracker for Sharek and Nicole. Each day you tick your habits,
-and the village (Sharek's own paintings, with an animated "life layer" on top) grows or crumbles.
+and the village of Riverside, with 16 villagers walking about, grows or crumbles.
 
 - `index.html`: the page layout
 - `style.css`: colours, fonts and phone layout
-- `village.js`: shows the right painting and animates smoke, birds, rain and speech bubbles
+- `riverside/`: the living village (made with ChatGPT). `vale.js` runs it, `life.js` is where
+  villagers live, work and walk, `actors.js` draws them, `assets/` holds the artwork.
+  The app sends it the 7-day village score; it does the rest.
+- `village.js` and `art/`: the earlier painted village (no longer shown, kept in case you want it back)
 - `scoring.js`: the rulebook (habits, targets, village mood, scorecards, date night jar)
 - `app.js`: the page's brain (daily ticks, travel mode, drawing everything)
 - `db.js`: syncs the village through a secret GitHub Gist, like Career Quest
-- `art/`: the village paintings
 
 Live at https://khansharek-commits.github.io/Goal-Tracker/
