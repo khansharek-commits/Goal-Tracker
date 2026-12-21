@@ -29,7 +29,7 @@ export const HABITS = {
       cheer: "🇪🇸 ¡Muy bien! Hazel's market stall is buzzing." },
   ],
   nicole: [
-    { id: "honest", icon: "💬", short: "Honest chat", per: "week", target: 1, unit: "chat",
+    { id: "honest", icon: "💬", short: "Honest chat", per: "week", target: 2, unit: "chats",
       today: "We had an honest conversation", friend: "Clara",
       cheer: "💬 Clara's smiling. The square feels warmer today." },
     { id: "cook", icon: "🍳", short: "Cooking", per: "week", target: 3, unit: "nights",
