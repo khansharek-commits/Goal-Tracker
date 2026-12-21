@@ -142,12 +142,15 @@ function render() {
         frame.style.height = e.data.h + "px";
     });
   }
+  // each habit ticked today makes one villager joyful for the rest of the day
+  const cheer = Object.entries(HABITS).flatMap(([who, hs]) => hs.filter(h => isDone(data, now, who, h.id))
+    .map(h => ({ name: h.friend, by: PEOPLE[who], habit: h.id })));
   const history={}
   for(let i=1;i<=7;i++){
     const d=addDays(now,-i)
     history[d]={...village(data,d),paused:Object.keys(PEOPLE).some(k=>data.log?.[d]?.[k]?.away)}
   }
-  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:false,history},location.origin)
+  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:false,cheer,history},location.origin)
   frame.sendScore()
   $("news").textContent = news(data, now, v);
 

@@ -109,7 +109,7 @@ export function actor(c,p,t,chosen){
  const {ex,ey,sx,sy}=art;
  joint(art.far,ex,ey,wrist);
  const beat=(t*(.88+.035*(p.id%5))+p.id*2.39)%10;
- const joyful=beat<(social?6:p.greet?5:walk?1.4:2.5);
+ const joyful=p.cheer||beat<(social?6:p.greet?5:walk?1.4:2.5);
  if(joyful||!calm[p.id])joint(art.body,122,233,0);
  else{
  c.drawImage(art.body,0,134,256,250,0,134,256,250);

@@ -20,26 +20,26 @@ export const JAR_PER_MISS = 5;   // dollars per missed goal
 export const HABITS = {
   sharek: [
     { id: "gym", icon: "🏋️", short: "Gym", per: "week", target: 3, unit: "sessions",
-      today: "Went to the gym",
-      cheer: "🏋️ A new villager has moved in!" },
+      today: "Went to the gym", friend: "Hugo",
+      cheer: "🏋️ Your gym session made Hugo's day!" },
     { id: "bed", icon: "🌙", short: "Bed on time", per: "week", target: 4, unit: "nights",
       days: [0, 1, 2, 3, 4],   // Sunday to Thursday nights only
-      today: "Going to bed on time tonight",
-      cheer: "🌙 The lanterns will stay lit tonight. Sleep well!" },
+      today: "Going to bed on time tonight", friend: "Elliot",
+      cheer: "🌙 Elliot will keep the lanterns lit tonight. Sleep well!" },
     { id: "spanish", icon: "🇪🇸", short: "Spanish", per: "week", target: 6, unit: "days",
-      today: "Did my 5 minutes of Spanish",
-      cheer: "🇪🇸 ¡Muy bien! The market is bustling." },
+      today: "Did my 5 minutes of Spanish", friend: "Hazel",
+      cheer: "🇪🇸 ¡Muy bien! Hazel's market stall is buzzing." },
   ],
   nicole: [
     { id: "honest", icon: "💬", short: "Honest chat", per: "week", target: 1, unit: "chat",
-      today: "We had an honest conversation",
-      cheer: "💬 A new lantern glows in the village square." },
+      today: "We had an honest conversation", friend: "Clara",
+      cheer: "💬 Clara's smiling. The square feels warmer today." },
     { id: "cook", icon: "🍳", short: "Cooking", per: "week", target: 3, unit: "nights",
-      today: "Cooked at home tonight",
-      cheer: "🍳 Fresh bread in the bakery window!" },
+      today: "Cooked at home tonight", friend: "Mila",
+      cheer: "🍳 Mila's bakery smells of fresh bread!" },
     { id: "host", icon: "🎉", short: "Hosting", per: "month", target: 1, unit: "event",
-      today: "Hosted an event today",
-      cheer: "🎉 Festival time! A visitor has decided to stay." },
+      today: "Hosted an event today", friend: "Poppy",
+      cheer: "🎉 Festival time! Poppy's dancing in the square." },
   ],
 };
 
@@ -163,13 +163,13 @@ function daysSince(data, who, id, today) {
 export function news(data, today, v) {
   const t = (who, id) => isDone(data, today, who, id);
   if (v.feast && t("nicole", "host")) return "🍽 A village feast! Nicole hosted and cooked tonight.";
-  if (t("nicole", "host")) return "🎉 There's a festival in the square, and a visitor has decided to stay.";
+  if (t("nicole", "host")) return "🎉 There's a festival in the square and everyone's out celebrating.";
   const happy = [];
-  if (t("sharek", "gym")) happy.push("a new villager arrived after Sharek's gym session");
-  if (t("nicole", "cook")) happy.push("the bakery smells of fresh bread");
-  if (t("sharek", "spanish")) happy.push("the market is buzzing");
-  if (t("nicole", "honest")) happy.push("a new lantern glows in the square");
-  if (t("sharek", "bed")) happy.push("the lanterns will stay lit tonight");
+  if (t("sharek", "gym")) happy.push("Hugo is beaming after Sharek's gym session");
+  if (t("nicole", "cook")) happy.push("Mila's bakery smells of fresh bread");
+  if (t("sharek", "spanish")) happy.push("Hazel's stall is buzzing");
+  if (t("nicole", "honest")) happy.push("Clara is smiling");
+  if (t("sharek", "bed")) happy.push("Elliot will keep the lanterns lit");
   if (happy.length) {
     const s = happy.length > 1 ? happy.slice(0, -1).join(", ") + " and " + happy.at(-1) : happy[0];
     return "Today " + s + ".";
@@ -180,8 +180,8 @@ export function news(data, today, v) {
       ? "Storm clouds hang over the village. A few good days will clear them."
       : "A quiet day in the village. Tick today's habits to bring it to life.";
   if (daysSince(data, "sharek", "gym", today) >= 3)
-    return `A villager is packing their bags: no gym for ${daysSince(data, "sharek", "gym", today)} days.`;
-  return "The bakery chimney has gone cold. Nobody has cooked at home for a few days.";
+    return `Hugo's looking glum: no gym for ${daysSince(data, "sharek", "gym", today)} days.`;
+  return "Mila's bakery chimney has gone cold. Nobody has cooked at home for a few days.";
 }
 
 

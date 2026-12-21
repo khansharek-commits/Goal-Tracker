@@ -15,6 +15,9 @@ if(embedded){
  new ResizeObserver(()=>parent.postMessage({type:'valeHeight',h:Math.ceil(document.querySelector('main').getBoundingClientRect().height)},location.origin)).observe(document.querySelector('main'))
 }
 const people=names.map((name,id)=>({name,id,dir:1,distance:0,path:[],x:0,y:0}))
+// Villagers your habits cheered up today: { name, by, habit }
+const cheered=id=>(shared?.cheer||[]).find(c=>c.name===names[id])
+const THANKS={gym:'{by}’s gym session got me moving too!',bed:'{by} is getting good sleep, so I’ll keep the lanterns lit.',spanish:'¡Hola! {by} has been practising Spanish at my stall.',honest:'You two had a real heart-to-heart. It shows!',cook:'{by} cooked tonight. The whole lane smells wonderful!',host:'{by} threw a party! I haven’t stopped dancing.'}
 function outcome(date){return shared?.history?.[date]||shared||village(data,date)}
 function sync(){
  now=new Date();minute=now.getHours()*60+now.getMinutes()
@@ -126,7 +129,8 @@ function frame(ms){
  p.greet=people.some(q=>!q.hidden&&q!==p&&Math.hypot(q.x-p.x,q.y-p.y)<84)
  if(!p.walking&&task.includes('Golden'))p.dir=p.x%120<60?1:-1
  p.hidden=p.action==='Resting at home'
- if(!p.hidden)put(p.y,()=>{c.save();c.translate(p.x,p.y);c.scale(.49,.49);actor(c,{...p,x:0,y:0},t,p.id===chosen);c.restore()})
+ if(!p.hidden)put(p.y,()=>{const happy=!!cheered(p.id);c.save();c.translate(p.x,p.y);c.scale(.49,.49);actor(c,{...p,x:0,y:0,cheer:happy},t,p.id===chosen);c.restore()
+ if(happy){const y=p.y-64+3*Math.sin(t*2.2+p.id);c.save();c.translate(p.x,y);c.fillStyle='#e05a6b';c.strokeStyle='#fff8ec';c.lineWidth=1.6;c.beginPath();c.moveTo(0,5);c.bezierCurveTo(-11,-3,-7,-12,0,-6);c.bezierCurveTo(7,-12,11,-3,0,5);c.fill();c.stroke();c.restore()}})
  }
  items.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
  let dark=Math.max(0,Math.min(1,(Math.abs(minute-750)-325)/100))
@@ -142,8 +146,8 @@ const popup=$('popup'),show=html=>{$('content').innerHTML=html;if(!popup.open)po
 $('close').onclick=()=>popup.close()
 popup.onclose=()=>{chosen=-1}
 function meet(i){
- chosen=i;let p=people[i],sad=score<.45,joy=!sad&&(p.greet||score>=.8),feeling=sad?'Worried':joy?'Joyful':'Content'
- const context=p.hidden?'It’s quiet at home. I’ll be out again after a little rest.':p.action.includes('Golden')?'Pull up a chair. We’re swapping stories at the Golden Mug.':p.action==='Fishing'?'Shh… I think I felt a bite.':weather==='Rain'?'That rain will do the seedlings good.':p.greet?'I’ve been catching up with my neighbours.':''
+ chosen=i;let p=people[i],made=cheered(i),sad=score<.45&&!made,joy=!!made||!sad&&(p.greet||score>=.8),feeling=sad?'Worried':joy?'Joyful':'Content'
+ const context=made?THANKS[made.habit].replace('{by}',made.by):p.hidden?'It’s quiet at home. I’ll be out again after a little rest.':p.action.includes('Golden')?'Pull up a chair. We’re swapping stories at the Golden Mug.':p.action==='Fishing'?'Shh… I think I felt a bite.':weather==='Rain'?'That rain will do the seedlings good.':p.greet?'I’ve been catching up with my neighbours.':''
  show('<canvas id="face" width="180" height="220"></canvas><h2>'+p.name+'</h2><p>'+jobs[i]+' · Cottage '+(i+1)+'<br><b>'+feeling+'</b> · '+p.action+'</p><blockquote>“'+talk[i][+sad]+' '+context+'”</blockquote><button id="find">Show on map</button> <button id="more">Ask about today</button>')
  let g=$('face').getContext('2d');g.scale(1.8,1.8);actor(g,{...p,x:47,y:112,dir:1,walking:false,action:'',work:-1},((joy?1:8)-i*2.39+40)/(.88+.035*(i%5)),false)
  $('find').onclick=()=>{popup.close();cx=p.x;cy=p.y-40;zoom=innerWidth<741?4:2.3}
