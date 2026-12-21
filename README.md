@@ -8,6 +8,7 @@ and the village of Riverside, with 16 villagers walking about, grows or crumbles
 - `riverside/`: the living village (made with ChatGPT). `vale.js` runs it, `life.js` is where
   villagers live, work and walk, `actors.js` draws them, `assets/` holds the artwork.
   The app sends it the 7-day village score; it does the rest.
+  `talk.js` holds the conversations: what villagers say and the replies you can pick.
 - `village.js` and `art/`: the earlier painted village (no longer shown, kept in case you want it back)
 - `scoring.js`: the rulebook (habits, targets, village mood, scorecards, progress dashboard)
 - `app.js`: the page's brain (daily ticks, travel mode, drawing everything)

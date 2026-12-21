@@ -121,7 +121,7 @@ export function village(data, today) {
 
 // ---------- The village news line ----------
 // How many home days since this habit was last ticked? (travel days don't count)
-function daysSince(data, who, id, today) {
+export function daysSince(data, who, id, today) {
   let n = 0;
   for (let i = 0; i < 30; i++) {
     const d = addDays(today, -i);

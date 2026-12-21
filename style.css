@@ -304,3 +304,5 @@ main { max-width: 520px; margin: 0 auto; padding: 0 16px 32px; }
 .cal i.off { border-style: dashed; opacity: .35; }
 .cal i.away { background: #eee6d6; }
 .share-line { text-align: center; margin-top: 14px !important; }
+
+.tick-row small.vow { color: #8a5a1c; font-weight: 700; }

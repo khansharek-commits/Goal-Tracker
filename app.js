@@ -8,7 +8,7 @@
 */
 import { openVillage, saveVillage, connect, disconnect, isConnected, syncNow } from "./db.js";
 import { PEOPLE, HABITS, ymd, addDays, dow, weekStart, niceDay,
-         isDone, countsOn, scorecard, village, news, weekStrip, summary, progress } from "./scoring.js";
+         isDone, countsOn, scorecard, village, news, weekStrip, summary, progress, daysSince } from "./scoring.js";
 
 // ---------- Small helpers ----------
 const $ = id => document.getElementById(id);
@@ -42,6 +42,25 @@ function toast(text) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2600);
 }
 
+// ---------- Promises made to villagers ----------
+// Saved as promises.<habit> = { by, made, due, friend }. A promise is "kept" if the
+// habit was ticked between the day it was made and its due day.
+function promiseList(now) {
+  const out = [];
+  for (const [habit, p] of Object.entries(data.promises || {})) {
+    if (!p || !p.by || !p.due || now > addDays(p.due, 3)) continue;      // forgotten after a few days
+    let kept = false;
+    for (let d = p.made; d <= p.due && d <= now; d = addDays(d, 1)) if (isDone(data, d, p.by, habit)) kept = true;
+    if (kept && now > addDays(p.due, 1)) continue;
+    const dueWord = p.due === now ? (habit === "bed" ? "tonight" : "today")
+      : p.due === addDays(now, 1) ? "tomorrow"
+      : "by " + new Date(p.due + "T12:00").toLocaleDateString("en-GB", { weekday: "long" });
+    out.push({ habit, by: p.by, byName: PEOPLE[p.by], friend: p.friend, due: p.due, dueWord,
+               state: kept ? "kept" : now > p.due ? "broken" : "pending" });
+  }
+  return out;
+}
+
 // ---------- Whose phone? (asked once) ----------
 function renderWho() {
   $("who").hidden = !!me;
@@ -72,11 +91,13 @@ function renderToday() {
           <span><strong>${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dow(day)]}: free night 🎉</strong>
           <small>Bedtime only counts Sunday to Thursday</small></span></div>`;
       const done = isDone(data, day, me, h.id);
+      const vow = promiseList(day).find(p => p.habit === h.id && p.by === me && p.state === "pending");
       return `
         <button class="tick-row ${done ? "done" : ""}" data-habit="${h.id}" aria-pressed="${done}">
           <span class="icon">${h.icon}</span>
           <span><strong>${h.today}</strong>
             <small>${c.detail}${h.per === "week" ? " this week" : ""}</small>
+            ${vow && !done ? `<small class="vow">🤝 You promised ${vow.friend}: ${vow.dueWord}</small>` : ""}
             ${h.per === "week" ? `<span class="strip" aria-hidden="true">${weekStrip(data, me, h, day).map(d =>
               `<i class="${d.state}${d.today ? " now" : ""}">${d.letter}</i>`).join("")}</span>` : ""}</span>
           <span class="check" aria-hidden="true">${done ? "✓" : ""}</span>
@@ -220,8 +241,21 @@ function render() {
     host.replaceChildren(frame);
     frame.onload = () => frame.sendScore?.();
     window.addEventListener("message", e => {
-      if (e.source === frame.contentWindow && e.origin === location.origin && e.data?.type === "valeHeight")
-        frame.style.height = e.data.h + "px";
+      if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
+      const m = e.data || {};
+      if (m.type === "valeHeight") frame.style.height = m.h + "px";
+      // a conversation comforted someone, or you made them a promise
+      if (m.type === "valeSave" && me) {
+        const day = today();
+        if (m.kind === "talk" && /^[A-Z][a-z]{1,10}$/.test(m.villager))
+          saveVillage({ [`talks.${day}.${m.villager}`]: PEOPLE[me] });
+        const h = m.kind === "promise" && HABITS[me].find(x => x.id === m.habit);
+        if (h) {
+          const due = h.id === "bed" ? day : h.id === "host" ? addDays(day, 6) : addDays(day, 1);
+          saveVillage({ [`promises.${h.id}`]: { by: me, made: day, due, friend: h.friend } });
+          toast(`🤝 You made a promise to ${h.friend}`);
+        }
+      }
     });
   }
   // each habit ticked today makes one villager joyful for the rest of the day
@@ -232,7 +266,14 @@ function render() {
     const d=addDays(now,-i)
     history[d]={...village(data,d),paused:Object.keys(PEOPLE).some(k=>data.log?.[d]?.[k]?.away)}
   }
-  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:false,cheer,history},location.origin)
+  // for conversations: how each habit is going, promises, and who was comforted today
+  const habits = Object.entries(HABITS).flatMap(([who, hs]) => {
+    const card = scorecard(data, who, now);
+    return hs.map(h => ({ id: h.id, owner: who, ownerName: PEOPLE[who], friend: h.friend, short: h.short,
+      status: card.find(x => x.id === h.id).status, since: daysSince(data, who, h.id, now), cheered: isDone(data, now, who, h.id) }));
+  });
+  const talkState = { me, meName: PEOPLE[me], habits, promises: promiseList(now), talks: data.talks?.[now] || {}, news: news(data, now, v) };
+  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:false,cheer,history,...talkState},location.origin)
   frame.sendScore()
   $("news").textContent = news(data, now, v);
 
@@ -287,7 +328,7 @@ render.lastDay = today();
 // with a fresh copy from GitHub. If anything changed, we fetch the new files
 // and reload, so you always get the latest version.
 const FILES = ["./", "style.css", "app.js", "db.js", "scoring.js",
-  "riverside/index.html?tracker", "riverside/vale.js", "riverside/actors.js", "riverside/life.js"];
+  "riverside/index.html?tracker", "riverside/vale.js", "riverside/actors.js", "riverside/life.js", "riverside/talk.js"];
 let checking = false, lastCheck = 0;
 async function checkForUpdate(byHand) {
   if (checking || (!byHand && Date.now() - lastCheck < 60 * 1000)) return;

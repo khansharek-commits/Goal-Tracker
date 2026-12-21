@@ -1,4 +1,5 @@
 import {actor} from './actors.js'
+import {conversation,worriedAbout} from './talk.js'
 import {names,jobs,talk,homes,plots,inns,target,route} from './life.js'
 import {HABITS,PEOPLE,village,ymd,countsOn,addDays} from '../scoring.js'
 const $=id=>document.getElementById(id),canvas=$('world'),embedded=window.parent!==window&&location.search.includes('tracker'),key='honeybell.1'+(embedded?'.shared':'')
@@ -17,6 +18,9 @@ if(embedded){
 const people=names.map((name,id)=>({name,id,dir:1,distance:0,path:[],x:0,y:0}))
 // Villagers your habits cheered up today: { name, by, habit }
 const cheered=id=>(shared?.cheer||[]).find(c=>c.name===names[id])
+const comforted=id=>!!(shared?.talks||{})[names[id]]
+const worried=id=>!cheered(id)&&(score<.45||!!worriedAbout(names[id],shared?.habits||[]))
+function mood(id){return cheered(id)?'Joyful':worried(id)?(comforted(id)?'Comforted':'Worried'):''}
 const THANKS={gym:'{by}’s gym session got me moving too!',bed:'{by} is getting good sleep, so I’ll keep the lanterns lit.',spanish:'¡Hola! {by} has been practising Spanish at my stall.',honest:'You two had a real heart-to-heart. It shows!',cook:'{by} cooked tonight. The whole lane smells wonderful!',host:'{by} threw a party! I haven’t stopped dancing.'}
 function outcome(date){return shared?.history?.[date]||shared||village(data,date)}
 function sync(){
@@ -130,7 +134,9 @@ function frame(ms){
  if(!p.walking&&task.includes('Golden'))p.dir=p.x%120<60?1:-1
  p.hidden=p.action==='Resting at home'
  if(!p.hidden)put(p.y,()=>{const happy=!!cheered(p.id);c.save();c.translate(p.x,p.y);c.scale(.49,.49);actor(c,{...p,x:0,y:0,cheer:happy},t,p.id===chosen);c.restore()
- if(happy){const y=p.y-64+3*Math.sin(t*2.2+p.id);c.save();c.translate(p.x,y);c.fillStyle='#e05a6b';c.strokeStyle='#fff8ec';c.lineWidth=1.6;c.beginPath();c.moveTo(0,5);c.bezierCurveTo(-11,-3,-7,-12,0,-6);c.bezierCurveTo(7,-12,11,-3,0,5);c.fill();c.stroke();c.restore()}})
+ const m=happy?'Joyful':mood(p.id),y=p.y-64+3*Math.sin(t*2.2+p.id)
+ if(m==='Joyful'||m==='Comforted'){c.save();c.translate(p.x,y);c.fillStyle=m==='Joyful'?'#e05a6b':'#f2c14e';c.strokeStyle='#fff8ec';c.lineWidth=1.6;c.beginPath();c.moveTo(0,5);c.bezierCurveTo(-11,-3,-7,-12,0,-6);c.bezierCurveTo(7,-12,11,-3,0,5);c.fill();c.stroke();c.restore()}
+ else if(m==='Worried'&&worriedAbout(p.name,shared?.habits||[])){c.save();c.translate(p.x+9,y+4);c.fillStyle='#7fb3d9';c.strokeStyle='#fff8ec';c.lineWidth=1.4;c.beginPath();c.moveTo(0,-9);c.bezierCurveTo(6,-1,6,5,0,5);c.bezierCurveTo(-6,5,-6,-1,0,-9);c.fill();c.stroke();c.restore()}})
  }
  items.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
  let dark=Math.max(0,Math.min(1,(Math.abs(minute-750)-325)/100))
@@ -145,13 +151,30 @@ canvas.style.aspectRatio='16/9';resize();window.onresize=resize;requestAnimation
 const popup=$('popup'),show=html=>{$('content').innerHTML=html;if(!popup.open)popup.showModal()}
 $('close').onclick=()=>popup.close()
 popup.onclose=()=>{chosen=-1}
+const DAY=['I set aside a loaf for the night patrol.','I water the smallest shoots first.','I count each basket before the bell.','I check the roof beams every morning.','I take a bunch of daisies to the inn.','I know every shortcut between these cottages.','I mend the red awnings by hand.','I’m teaching the children to read the clouds.','I keep the windfalls for cider.','I plant in rows so something is always ready.','I trade for grain when our shelves get low.','I put the oldest bread out first.','I hang herbs in the rafters to dry.','Alba takes the late shift on the pier.','Rowan relieves me just after dawn.','I keep the millstones turning for Mila.']
 function meet(i){
- chosen=i;let p=people[i],made=cheered(i),sad=score<.45&&!made,joy=!!made||!sad&&(p.greet||score>=.8),feeling=sad?'Worried':joy?'Joyful':'Content'
- const context=made?THANKS[made.habit].replace('{by}',made.by):p.hidden?'It’s quiet at home. I’ll be out again after a little rest.':p.action.includes('Golden')?'Pull up a chair. We’re swapping stories at the Golden Mug.':p.action==='Fishing'?'Shh… I think I felt a bite.':weather==='Rain'?'That rain will do the seedlings good.':p.greet?'I’ve been catching up with my neighbours.':''
- show('<canvas id="face" width="180" height="220"></canvas><h2>'+p.name+'</h2><p>'+jobs[i]+' · Cottage '+(i+1)+'<br><b>'+feeling+'</b> · '+p.action+'</p><blockquote>“'+talk[i][+sad]+' '+context+'”</blockquote><button id="find">Show on map</button> <button id="more">Ask about today</button>')
+ chosen=i;let p=people[i],made=cheered(i),feel=mood(i)||(score>=.8||p.greet?'Joyful':'Content'),joy=feel==='Joyful'||feel==='Comforted'
+ show('<canvas id="face" width="180" height="220"></canvas><h2>'+p.name+'</h2><p>'+jobs[i]+' · Cottage '+(i+1)+'<br><b id="feel">'+feel+'</b> · '+p.action+'</p><div id="chat" aria-live="polite"></div><div id="replies"></div><button id="find" class="quiet">Show on map</button>')
+ // the conversation: the villager speaks, you choose a reply
+ const steps=conversation({name:p.name,job:jobs[i],happyLine:talk[i][0],sadLine:talk[i][1],dayLine:DAY[i],mood:feel==='Worried'?'worried':feel==='Joyful'?'joyful':'content'},shared||{})
+ const keptVow=(shared?.promises||[]).some(v=>v.friend===p.name&&v.state==='kept'&&v.byName===shared?.meName)
+ if(made&&!keptVow)steps.start={say:THANKS[made.habit].replace('{by}',made.by)+' '+talk[i][0],options:[{label:'That makes me so happy 😊',next:null,act:'comfort'}]}
+ const chat=$('chat'),replies=$('replies'),bubble=(cls,text)=>{const b=document.createElement('div');b.className=cls;b.textContent=text;chat.append(b);b.scrollIntoView({block:'nearest'})}
+ const tell=(kind,extra)=>{if(embedded)parent.postMessage({type:'valeSave',kind,villager:p.name,...extra},location.origin)}
+ function step(key){
+  const st=steps[key];if(!st){popup.close();return}
+  bubble('say','“'+st.say+'”');replies.innerHTML=''
+  st.options.forEach(o=>{const b=document.createElement('button');b.textContent=o.label;b.onclick=()=>{
+   bubble('me',o.label)
+   if(o.act==='comfort'){tell('talk');if(feel==='Worried')$('feel').textContent='Comforted'}
+   if(o.act==='promise'){tell('talk');tell('promise',{habit:o.habit});$('feel').textContent='Hopeful'}
+   if(o.next)step(o.next);else{replies.innerHTML='';setTimeout(()=>popup.open&&popup.close(),1400)}
+  };replies.append(b)})
+ }
+ step('start')
  let g=$('face').getContext('2d');g.scale(1.8,1.8);actor(g,{...p,x:47,y:112,dir:1,walking:false,action:'',work:-1},((joy?1:8)-i*2.39+40)/(.88+.035*(i%5)),false)
  $('find').onclick=()=>{popup.close();cx=p.x;cy=p.y-40;zoom=innerWidth<741?4:2.3}
- $('more').onclick=()=>{$('content').querySelector('blockquote').textContent='“'+['I set aside a loaf for the night patrol.','I water the smallest shoots first.','I count each basket before the bell.','I check the roof beams every morning.','I take a bunch of daisies to the inn.','I know every shortcut between these cottages.','I mend the red awnings by hand.','I’m teaching the children to read the clouds.','I keep the windfalls for cider.','I plant in rows so something is always ready.','I trade for grain when our shelves get low.','I put the oldest bread out first.','I hang herbs in the rafters to dry.','Alba takes the late shift on the pier.','Rowan relieves me just after dawn.','I keep the millstones turning for Mila.'][i]+'”'}
+ 
 }
 $('list').onclick=()=>{show('<h2>Neighbours</h2><p>'+people.filter(p=>!p.hidden).length+' outside · 16 residents</p>'+people.map(p=>'<button data-person="'+p.id+'">'+p.name+' · '+p.action+'</button>').join(' '));document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>meet(+b.dataset.person))}
 function journal(date=day()){
