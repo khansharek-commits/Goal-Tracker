@@ -121,11 +121,9 @@ function cardHTML(who) {
 function render() {
   const now = today();
   const v = village(data, now);
-  const travelling = Object.keys(PEOPLE).filter(k => data.travel?.[k]);
-
-  // Travel days are written into the log, so they don't count against you later
-  for (const who of travelling) {
-    if (!data.log?.[now]?.[who]?.away) saveVillage({ [`log.${now}.${who}.away`]: true });
+  // Travel mode has been removed: if it was left switched on, switch it off
+  for (const who of Object.keys(PEOPLE).filter(k => data.travel?.[k])) {
+    saveVillage({ [`travel.${who}`]: false, [`log.${now}.${who}.away`]: false });
   }
 
   // The village itself is Riverside (in the riverside/ folder), shown in a frame.
@@ -149,7 +147,7 @@ function render() {
     const d=addDays(now,-i)
     history[d]={...village(data,d),paused:Object.keys(PEOPLE).some(k=>data.log?.[d]?.[k]?.away)}
   }
-  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:!!travelling.length,history},location.origin)
+  frame.sendScore=()=>frame.contentWindow.postMessage({type:"vale",score:v.score,scene:v.scene,festival:v.festival,paused:false,history},location.origin)
   frame.sendScore()
   $("news").textContent = news(data, now, v);
 
@@ -175,20 +173,6 @@ function render() {
       else prompt("Copy this and paste it into a message:", text);
     } catch (e) { if (e.name !== "AbortError") toast("Couldn't share just now."); }
   };
-
-  // Travel mode: one switch each
-  $("travel").innerHTML = `<h3>✈ Travel mode</h3>
-    <p class="small">Away from home? Switch yours on and your habits pause, so nothing crumbles.</p>` +
-    Object.entries(PEOPLE).map(([who, name]) => `
-      <label class="switch-row">
-        <span><strong>${name}</strong> <small>${data.travel?.[who] ? "is travelling" : "is home"}</small></span>
-        <input type="checkbox" data-travel="${who}" ${data.travel?.[who] ? "checked" : ""}>
-        <span class="switch ${who}" aria-hidden="true"></span>
-      </label>`).join("");
-  document.querySelectorAll("[data-travel]").forEach(box => box.onchange = () => {
-    const who = box.dataset.travel;
-    saveVillage({ [`travel.${who}`]: box.checked, [`log.${now}.${who}.away`]: box.checked });
-  });
 
   // Cloud sync: paste the GitHub token once per phone
   $("cloud").innerHTML = isConnected()
